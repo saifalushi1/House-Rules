@@ -9,6 +9,7 @@ export interface DeepState {
   lives: Record<string, number>;
   seen: number[];
   acted: string[];
+  rarity: Record<string, number>;
   used: { label: string; player: string; points: number }[];
   last: string;
 }

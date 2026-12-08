@@ -25,7 +25,7 @@ export function deepPlay(room: View, id: string) {
     <p>${room.phase === 'finished' ? 'Match complete' : mine ? (puffer ? 'You have the puffer!' : 'Your answer') : esc(active?.name) + (puffer ? ' has the puffer' : ' is answering')}</p>
     ${mine ? `<form id="deep-answer-form"><input id="deep-answer" aria-label="Category answer" placeholder="Type an unused answer" maxlength="80" autocomplete="off" required><button class="primary">Submit</button>${room.rules.allowSkipping ? '<button type="button" class="secondary" data-deep-pass>Pass</button>' : ''}</form>` : ''}
     <p class="deep-result" aria-live="polite">${esc(state.last)}</p>
-    ${state.used.length ? `<div class="deep-used" aria-label="Used answers">${state.used.map(a => `<span>${esc(a.label)}${a.points ? ' · ' + a.points + ' pts' : ''}</span>`).join('')}</div>` : ''}
+    ${state.used.length ? `<div class="deep-used" aria-label="Used answers">${state.used.slice(-32).map(a => `<span>${esc(a.label)}${a.points ? ' · ' + a.points + ' pts' : ''}</span>`).join('')}</div>` : ''}
     <div class="deep-roster">${room.players.map(p => `<span><b>${esc(p.name)}</b> ${puffer ? (state.lives[p.id] ? state.lives[p.id] + ' lives' : 'Out') : p.score + ' pts'}</span>`).join('')}</div>
   </section>`;
 }
@@ -36,10 +36,19 @@ export function bindDeep(app: HTMLElement, getRoom: () => View | undefined, send
     event.preventDefault();
     const input = event.target.querySelector<HTMLInputElement>('input')!;
     send({ type: 'deepAnswer', text: input.value, serial: getRoom()?.deep?.serial });
-    input.value = '';
+    input.select();
   });
   app.addEventListener('click', event => {
     if (!(event.target instanceof HTMLElement) || !event.target.closest('[data-deep-pass]')) return;
     send({ type: 'deepPass', serial: getRoom()?.deep?.serial });
   });
+}
+
+export function showDeepCorrection(label: string, serial: number, room?: View) {
+  if (room?.phase !== 'playing' || room.deep?.serial !== serial) return;
+  const input = document.querySelector<HTMLInputElement>('#deep-answer');
+  if (!input) return;
+  input.value = label;
+  input.focus();
+  input.select();
 }

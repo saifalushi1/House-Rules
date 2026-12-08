@@ -1,4 +1,4 @@
-import {deepPlay,deepSettings,bindDeep} from './deep-picks-ui';
+import {deepPlay,deepSettings,bindDeep,showDeepCorrection} from './deep-picks-ui';
 import './deep-picks.css';
 import {poolPlay,poolSettings,bindPool,mountPool,poolAimAt} from './pool-ui';
 import './pool.css';
@@ -65,6 +65,10 @@ function connect() { clearTimeout(reconnectTimer); socket = new WebSocket(`${loc
     render();
 } if (msg.type === 'state') {
     const first = !room;
+    if (room?.gameInstance !== msg.room.gameInstance || room?.deep?.serial !== msg.room.deep?.serial) {
+        const input = document.querySelector<HTMLInputElement>('#deep-answer');
+        if (input) input.value = '';
+    }
     const previousPhase = room?.phase;
     const changed = JSON.stringify(room?.rules) !== JSON.stringify(msg.room.rules);
     room = msg.room;
@@ -91,7 +95,7 @@ function connect() { clearTimeout(reconnectTimer); socket = new WebSocket(`${loc
     history.replaceState(null, '', location.pathname);
     render();
 } if(msg.type==='musicResults')music.resultsMessage(msg);if(msg.type==='musicError')music.searchError(msg);
-if (msg.type === 'error'){music.error(msg.message);toast(msg.message);} if (msg.type === 'peek') {
+if (msg.type === 'deepCorrection'){showDeepCorrection(msg.correction,msg.serial,room);toast('Did you mean '+msg.correction+'? Submit to confirm.');} if (msg.type === 'error'){music.error(msg.message);toast(msg.message);} if (msg.type === 'peek') {
     peek = msg.cards;
     renderPlay();
     setTimeout(() => { peek = []; renderPlay(); }, Math.max(0, msg.expires - Date.now()));

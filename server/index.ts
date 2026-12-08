@@ -1,3 +1,4 @@
+import { DeepCorrection } from './deep-matching.js';
 import {musicHTTP} from './music-http.js';
 import {authorizeMusic,queueMusic} from './music.js';
 import {searchMusic,getMusicTrack} from './music-provider.js';
@@ -193,6 +194,10 @@ wss.on('connection', (ws, req) => {
             broadcast(r);
         }
         catch (error) {
+            if (error instanceof DeepCorrection) {
+                send(ws, { type: 'deepCorrection', accepted: error.accepted, correction: error.correction, serial: error.serial });
+                return;
+            }
             send(ws, { type: 'error', message: error instanceof Error ? error.message : 'Something went wrong.' });
         }
     });

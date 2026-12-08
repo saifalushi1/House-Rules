@@ -1,14 +1,28 @@
 import { randomInt } from 'node:crypto';
 import type { Action, Room } from '../shared/types.js';
-import { deepCategories, answerKey } from './deep-picks-bank.js';
+import { deepCategories, rarityFor, recordPick } from './deep-picks-bank.js';
+import { DeepCorrection, matchDeepAnswer } from './deep-matching.js';
 import { emit } from './interactions.js';
 
 import type { DeepState } from '../shared/deep-picks.js';
 
 function nextPrompt(state: DeepState, playerCount: number) {
-  const available = deepCategories.map((_, index) => index).filter(index => !state.seen.includes(index) && (state.mode === 'puffer' || deepCategories[index].answers.length >= playerCount));
-  if (!available.length) return false;
-  state.index = available[randomInt(available.length)];
+  const seen = new Set(state.seen);
+  const families = new Map<string, number[]>();
+  for (const [index, category] of deepCategories.entries()) {
+    if (seen.has(index) || category.answers.length < playerCount) continue;
+    const family = category.family ?? 'General knowledge';
+    const choices = families.get(family) ?? [];
+    choices.push(index);
+    families.set(family, choices);
+  }
+  if (!families.size) return false;
+  const previous = state.seen.length ? deepCategories[state.index].family : undefined;
+  if (previous && families.size > 1) families.delete(previous);
+  const groups = [...families.values()];
+  const choices = groups[randomInt(groups.length)];
+  state.index = choices[randomInt(choices.length)];
+  state.rarity = state.mode === 'points' ? rarityFor(state.index) : {};
   state.seen.push(state.index);
   state.prompt = deepCategories[state.index].prompt;
   state.used = [];
@@ -23,7 +37,7 @@ function resetClock(room: Room) {
 
 export function startDeep(room: Room) {
   if (room.rules.game !== 'deepPicks') return;
-  room.deep = { mode: room.rules.deepMode, prompt: '', index: 0, round: 1, serial: 0, ends: 0, lives: Object.fromEntries(room.players.map(p => [p.id, room.rules.deepLives])), seen: [], acted: [], used: [], last: 'Name an answer that fits the category.' };
+  room.deep = { mode: room.rules.deepMode, prompt: '', index: 0, round: 1, serial: 0, ends: 0, lives: Object.fromEntries(room.players.map(p => [p.id, room.rules.deepLives])), seen: [], acted: [], rarity: {}, used: [], last: 'Name an answer that fits the category.' };
   nextPrompt(room.deep, room.players.length);
   resetClock(room);
 }
@@ -93,11 +107,13 @@ export function handleDeep(room: Room, id: string, action: Action) {
     return true;
   }
   if (typeof action.text !== 'string' || action.text.length > 80) throw Error('Enter an answer of up to 80 characters.');
-  const answer = deepCategories[state.index].answers.find(candidate => candidate.keys.includes(answerKey(action.text as string)));
+  const { answer, correction } = matchDeepAnswer(deepCategories[state.index], action.text);
+  if (correction) throw new DeepCorrection(correction, state.serial);
   if (!answer) throw Error('That answer is outside this prompt’s answer list. Try again.');
   if (state.used.some(previous => previous.label === answer.label)) throw Error('That answer has already been used.');
   const player = room.players[room.turn];
-  const points = state.mode === 'points' ? answer.points : 0;
+  const points = state.mode === 'points' ? state.rarity[answer.label] ?? answer.points : 0;
+  if (state.mode === 'points') recordPick(state.index, answer.label);
   player.score += points;
   state.used.push({ label: answer.label, player: id, points });
   state.acted.push(id);
@@ -109,6 +125,6 @@ export function handleDeep(room: Room, id: string, action: Action) {
 
 export function deepView(room: Room) {
   if (!room.deep || room.phase === 'lobby') return;
-  const { index, seen, acted, ...publicState } = room.deep;
+  const { index, seen, acted, rarity, ...publicState } = room.deep;
   return publicState;
 }

@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeRoom, player, start, act, tick, view } from '../server/engine.js';
 import { defaults, type Rules, type Room } from '../shared/types.js';
-import { deepCategories } from '../server/deep-picks-bank.js';
+import { matchDeepAnswer, DeepCorrection } from '../server/deep-matching.js';
+import { deepCategories, recordPick, rarityFor } from '../server/deep-picks-bank.js';
 import { validateRules } from '../shared/rules.js';
 import { chaosRules, type ChaosToggle } from '../shared/chaos.js';
 import { availableDieFaces, chaosUnavailable } from '../shared/chaos-policy.js';
@@ -24,11 +25,11 @@ test('points mode records deeper picks, rejects reused aliases and finishes afte
   const room = game('points', 2, { deepRounds: 1 });
   const state = room.deep!;
   state.index = 0;
-  assert.throws(() => answer(room, 'U', 'p1'), /turn/);
-  answer(room, 'W');
-  assert.throws(() => answer(room, 'tungsten'), /already/);
+  assert.throws(() => answer(room, 'Hawks', 'p1'), /turn/);
+  answer(room, 'Hawks');
+  assert.throws(() => answer(room, 'Atlanta Hawks'), /already/);
   assert.throws(() => answer(room, 'moon rock'), /outside/);
-  answer(room, 'hydrogen');
+  answer(room, 'Lakers');
   assert.equal(room.winner, 'Player 0');
   assert.deepEqual(room.players.map(p => p.score), [3, 1]);
   assert.equal('index' in view(room, 'p1').deep!, false);
@@ -98,9 +99,68 @@ test('Hot Potato forfeits a points answer, and Showdown dares and Table Flip res
 test('final points winner reflects chaos scoring', () => {
   const room = game('points', 2, { deepRounds: 1, chaosTableFlip: true });
   room.deep!.index = 0;
-  answer(room, 'W');
+  answer(room, 'Hawks');
   applyChaosDie(room, 1);
-  answer(room, 'Y');
+  answer(room, 'Jazz');
   assert.equal(room.players[1].score, 6);
   assert.equal(room.winner, 'Player 1');
+});
+
+test('all playable prompts have distinct answer sets and at least eighteen canonical answers', () => {
+  assert.ok(deepCategories.length >= 1000);
+  assert.equal(new Set(deepCategories.map(c => c.prompt)).size, deepCategories.length);
+  const signatures = new Set<string>();
+  for (const category of deepCategories) {
+    assert.ok(category.answers.length >= 18, category.prompt);
+    const canonical = category.answers.map(a => a.keys[0]);
+    assert.equal(new Set(canonical).size, canonical.length, category.prompt);
+    const signature = canonical.sort().join('|');
+    assert.ok(!signatures.has(signature), category.prompt);
+    signatures.add(signature);
+  }
+});
+
+test('both modes draw new categories over long matches, even after exhausting a topic', () => {
+  const rare = game('points', 8, { deepRounds: 6 });
+  for (let turn = 0; turn < 48; turn++) {
+    act(rare, rare.players[rare.turn].id, { type: 'deepPass', serial: rare.deep!.serial });
+  }
+  assert.equal(rare.phase, 'finished');
+  assert.equal(new Set(rare.deep!.seen).size, 6);
+  const showdown = game('puffer', 8);
+  for (let round = 0; round < 12; round++) {
+    const category = deepCategories[showdown.deep!.index];
+    for (const pick of category.answers) answer(showdown, pick.label);
+  }
+  assert.equal(new Set(showdown.deep!.seen).size, 13);
+});
+
+test('aliases, typo suggestions and duplicate protection work in both modes', () => {
+  for (const mode of ['points', 'puffer'] as const) {
+    const room = game(mode);
+    const state = room.deep!;
+    state.index = 0;
+    assert.throws(() => answer(room, 'Oklahmoa City Thunder'), error => error instanceof DeepCorrection && error.correction === 'Oklahoma City Thunder' && !error.accepted);
+    assert.equal(state.serial, 0);
+    answer(room, 'OKC');
+    assert.equal(state.used[0].label, 'Oklahoma City Thunder');
+    assert.throws(() => answer(room, 'Oklahoma City Thunder'), /already/);
+    assert.equal(state.serial, 1);
+  }
+  assert.equal(matchDeepAnswer(deepCategories[1], 'mbc kids').answer?.label, 'MBC Kids Channel');
+  assert.equal(matchDeepAnswer(deepCategories[1], 'mbc kdis').correction, 'MBC Kids Channel');
+  const words = deepCategories.find(c => c.family === 'Words')!;
+  assert.deepEqual(matchDeepAnswer(words, 'qzzzz'), {});
+  const ambiguous = { prompt: 'test', answers: ['Martha','Marsha'].map(label => ({ label, keys:[label.toLowerCase()], points:1 })) };
+  assert.deepEqual(matchDeepAnswer(ambiguous, 'Marha'), {});
+});
+
+test('local popularity data uses prompt-specific counts after a minimum sample', () => {
+  const index = 2;
+  assert.deepEqual(rarityFor(index), {});
+  for (let i = 0; i < 8; i++) recordPick(index, 'Jalapeño');
+  for (let i = 0; i < 3; i++) recordPick(index, 'Pequin');
+  recordPick(index, 'Fatalii');
+  assert.deepEqual(['Jalapeño','Pequin','Fatalii','Datil'].map(label => rarityFor(index)[label]), [1,2,3,3]);
+  assert.deepEqual(rarityFor(3), {});
 });
