@@ -7,7 +7,7 @@ Your table. Your rules. A browser-based game night for friends.
 1. [About House Rules](#about-house-rules) — what the game-night website does.
 2. [How to run](#how-to-run) — Windows launcher and terminal setup.
 3. [Play with friends](#play-with-friends) — local Wi-Fi, internet access, [spectators](#spectators) and [shared music](#shared-music).
-4. [Available games](#available-games) — all 18 presets and player counts.
+4. [Available games](#available-games) — all 19 presets and player counts.
 5. [Game guides](#game-guides) — setup, controls and scoring.
 6. [Rules](#rules) — [house settings](#house-settings), [chaos overview](#chaos-rule-overview), [compatibility](#compatibility-at-a-glance), [per-game effects and die faces](#full-rule-effects-and-die-faces-by-preset), and [timing safeguards](#timing-penalties-and-limits).
 7. [Development](#development) — editing, building and testing.
@@ -19,7 +19,7 @@ Your table. Your rules. A browser-based game night for friends.
 
 **House Rules** is a self-hosted, browser-based TypeScript game-night sandbox for friends. One person runs the server, hosts a room and chooses a game; everyone else joins through a browser with an invite or room code. The host can customize supported rules and add optional chaos modifiers that change real cards, scores, chips, turns and other game resources.
 
-The website includes **18 game presets**, a low-poly 3D table, animated avatars, first- and third-person cameras, private hands, shared chat, action sounds, shared music and seven backgrounds. Trivia contains 1,000 questions across ten categories; pair Charades contains 1,900 prompts across 19 categories. Restart, early ending and lobby controls keep the group in control of the session.
+The website includes **19 game presets**, a low-poly 3D table, animated avatars, first- and third-person cameras, private hands, shared chat, action sounds, shared music and seven backgrounds. Trivia contains 1,000 questions across ten categories; pair Charades contains 1,900 prompts across 19 categories. Restart, early ending and lobby controls keep the group in control of the session.
 
 It runs from your machine and uses a persistent Node.js/WebSocket server for live rooms. Rooms exist in memory and disappear when the server stops. Use your existing group call for voice or video. Written house agreements are notes for the group; supported toggles and parameters drive the automated behavior.
 
@@ -121,6 +121,7 @@ The previous official YouTube embed can be explicitly selected with `MUSIC_PROVI
 
 | Preset | Playable behavior |
 | --- | --- |
+| Deep Picks | Rare answers for 1–8 players and Puffer Showdown for 2–8. |
 | Pool | 8-ball (1 practice player / 2 opponents), 9-ball (1–8), Cutthroat (3); server physics, aiming, ball-in-hand fouls and races to 1–5 racks. |
 | Sudoku | 1–8 players; generated unique 9×9 boards, private pencil notes, shared timed turns, difficulty and match timer. |
 | Wordle | 1–8 players; same secret word, six private guesses each, duplicate-aware clues, scored solves and 1–10 words per match. |
@@ -967,6 +968,20 @@ Set **1–5 racks to win**, a **15–180 second shot clock**, called pockets for
 | Time Warp | Majority vote restores the complete previous public shot/placement: ball positions, groups, fouls, turn and rack results. Wait for the balls to settle; the vote pauses the shot clock. A subsequent action, timeout or rack reset replaces/invalidates the opportunity. |
 | Winner Takes It, Cyclone, Double or Nothing, Robin Hood, Blackout | Hidden: transferring scores/hands, multiplying pocketed balls or hiding aiming geometry would break pool’s fixed ball ownership and rack objectives. |
 
+
+### Deep Picks
+
+Choose **Deep Picks → Game rules → Mode**. Rare Answers awards one to three points using fixed familiarity tiers and gives each player one turn per category. Highest total wins. Puffer Showdown passes the puffer after each valid unused answer. Running out of time or passing costs a life, and the turn clock shortens every four turns. Last player standing wins. If the category bank is exhausted, the players with the most lives share the win on a tie. The server validates answers against 20 original prompts with accepted aliases.
+
+| Chaos | Rare Answers | Puffer Showdown |
+| --- | --- | --- |
+| Hot Potato | Forfeit the current answer | Hidden. Showdown already has a shrinking clock. |
+| Seat Roulette | Shuffle future turn order | Same. Eliminated players stay out. |
+| Cyclone, Double or Nothing, Robin Hood, Banned Word | Rotate, multiply, transfer or deduct points | Hidden. Showdown uses lives. |
+| Chaos Die | Score modifiers, seat/order changes, a hot fuse, dares and a shield | Only reverse order, shuffle seats, dares and shield. |
+| Table Flip | Lowest scorer may end the match without a winner | Fewest surviving lives instead of score. |
+| Dare Wheel | Missed turns trigger a dare | Same. Dares do not directly remove lives. |
+| Blackout, Time Warp, Winner Takes It | Hidden to keep prompts readable and public answers and turns consistent | Same. |
 
 ## Development
 

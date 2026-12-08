@@ -1,3 +1,4 @@
+import type {DeepState,DeepMode} from './deep-picks.js';
 import type {PoolState,PoolVariant} from './pool.js';
 import type {PuzzleState,PuzzleView} from './puzzles.js';
 import type {JackarooState} from './jackaroo.js';
@@ -7,7 +8,7 @@ import type {SolitaireState,SolitaireView,ScribbleState,ScribbleView,RpgState,Ra
 import type {ChaosState} from './chaos.js';
 import type {TriviaState,TriviaView} from "./trivia.js";
 import type {CharadeCategory} from "./charades.js";
-export type Game = 'pool' | 'sudoku' | 'wordle' | 'jackaroo' | 'bluff' | 'tarneeb' | 'cards' | 'charades' | 'trivia' | 'property' | 'life' | 'scribble' | 'rpg' | 'poker' | 'werewolf' | 'blackjack' | 'darts' | 'beerpong';
+export type Game = 'deepPicks' | 'pool' | 'sudoku' | 'wordle' | 'jackaroo' | 'bluff' | 'tarneeb' | 'cards' | 'charades' | 'trivia' | 'property' | 'life' | 'scribble' | 'rpg' | 'poker' | 'werewolf' | 'blackjack' | 'darts' | 'beerpong';
 export type Suit = '♠' | '♥' | '♦' | '♣';
 export interface Card {
     id: string;
@@ -15,6 +16,10 @@ export interface Card {
     suit: Suit;
 }
 export interface Rules {
+    deepMode: DeepMode;
+    deepSeconds: number;
+    deepRounds: number;
+    deepLives: number;
  poolVariant:PoolVariant;poolRace:number;poolSeconds:number;poolCallPocket:boolean;poolCutRestore:boolean;
  puzzleSeconds:number;sudokuDifficulty:'easy'|'medium'|'hard';sudokuMinutes:number;wordleRounds:number;
  jackarooSeconds:number;jackarooSplitSeven:boolean;jackarooFiveAny:boolean;jackarooTenBurn:boolean;jackarooKingSweep:boolean;jackarooProtectedStart:boolean;
@@ -61,7 +66,7 @@ dartsAimSpeed:number;pongAimSpeed:number;aimSeconds:number;aimRounds:number;dart
     roundLimit: number;
     customNotes: string;
 }
-export const defaults: Rules = {poolVariant:'nine',poolRace:1,poolSeconds:60,poolCallPocket:true,poolCutRestore:true,puzzleSeconds:45,sudokuDifficulty:'easy',sudokuMinutes:10,wordleRounds:3,jackarooSeconds:40,jackarooSplitSeven:true,jackarooFiveAny:true,jackarooTenBurn:true,jackarooKingSweep:true,jackarooProtectedStart:true,wolfCount:1,wolfNightSeconds:30,wolfDaySeconds:60,wolfVoteSeconds:30,wolfSeer:true,wolfDoctor:true,wolfReveal:true,wolfRepeatSave:false,blackjackDecks:4,blackjackSeconds:30,blackjackRounds:5,blackjackMin:10,blackjackMax:500,blackjackSideBets:true,blackjackHitSoft17:false,dartsAimSpeed:1,pongAimSpeed:1,aimSeconds:20,aimRounds:20,dartsStart:301,dartsDoubleOut:false,pongCups:6,pongRedemption:true,pongBallsBack:true,triviaFormat:'typed',triviaDifficulty:'easy',charadeRounds:1,rooftopAntics:true,soreLoser:true,pokerStack:1000,pokerSmallBlind:5,pokerBigBlind:10,pokerSeconds:45,pokerHands:0,triviaHostMode:'master',triviaCategory:'general',cardLayout:'free',scribbleSeconds:60,scribbleRounds:2,rpgMap:'crypt',chaosRaid:false,"chaosHotOutcome":"random","chaosHotPotato":false,"chaosSeatRoulette":false,"chaosCyclone":false,"chaosDouble":false,"chaosDie":false,"chaosTableFlip":false,"chaosBlackout":false,"chaosRobin":false,"chaosBanned":false,"chaosDare":false,"chaosWarp":false,"chaosHotSeconds":30,"chaosMinSeconds":5,"chaosShrinkSeconds":2,"chaosSeatEvery":3,"chaosRandomPercent":20,chaosDoublePercent:20,"chaosHandsTravel":true,"chaosDirection":"left","chaosCycloneTrigger":"round","chaosFlipMode":"order","chaosWords":"yes\nno\nokay\nliterally\nactually","chaosDares":"Speak like a pirate until your next turn\nDo a dramatic victory pose\nNarrate your next move like a sports commentator", allowTrading: true, tradeSlaps: true, boxingDuels: true, game: 'bluff', background: 'forest', camera: 'third', maxPlayers: 8, allowPeeking: false, catchPeeking: true, penalty: 'Speak like a pirate until your next turn', decks: 1, handSize: 7, followSuit: true, targetScore: 31, challengeSeconds: 12, reverseTurns: false, triviaQuestions: 10, triviaSeconds: 30, triviaMode: "ffa", charadeMatchSeconds: 300, charadeCategory: "animals", charadeSeconds: 120, allowSkipping: true, skipPenalty: 0, charadePrompts: '', startingCash: 1500, salary: 200, rentMultiplier: 1, freeParking: true, roundLimit: 15, customNotes: '' };
+export const defaults: Rules = {deepMode:'points',deepSeconds:15,deepRounds:5,deepLives:2,poolVariant:'nine',poolRace:1,poolSeconds:60,poolCallPocket:true,poolCutRestore:true,puzzleSeconds:45,sudokuDifficulty:'easy',sudokuMinutes:10,wordleRounds:3,jackarooSeconds:40,jackarooSplitSeven:true,jackarooFiveAny:true,jackarooTenBurn:true,jackarooKingSweep:true,jackarooProtectedStart:true,wolfCount:1,wolfNightSeconds:30,wolfDaySeconds:60,wolfVoteSeconds:30,wolfSeer:true,wolfDoctor:true,wolfReveal:true,wolfRepeatSave:false,blackjackDecks:4,blackjackSeconds:30,blackjackRounds:5,blackjackMin:10,blackjackMax:500,blackjackSideBets:true,blackjackHitSoft17:false,dartsAimSpeed:1,pongAimSpeed:1,aimSeconds:20,aimRounds:20,dartsStart:301,dartsDoubleOut:false,pongCups:6,pongRedemption:true,pongBallsBack:true,triviaFormat:'typed',triviaDifficulty:'easy',charadeRounds:1,rooftopAntics:true,soreLoser:true,pokerStack:1000,pokerSmallBlind:5,pokerBigBlind:10,pokerSeconds:45,pokerHands:0,triviaHostMode:'master',triviaCategory:'general',cardLayout:'free',scribbleSeconds:60,scribbleRounds:2,rpgMap:'crypt',chaosRaid:false,"chaosHotOutcome":"random","chaosHotPotato":false,"chaosSeatRoulette":false,"chaosCyclone":false,"chaosDouble":false,"chaosDie":false,"chaosTableFlip":false,"chaosBlackout":false,"chaosRobin":false,"chaosBanned":false,"chaosDare":false,"chaosWarp":false,"chaosHotSeconds":30,"chaosMinSeconds":5,"chaosShrinkSeconds":2,"chaosSeatEvery":3,"chaosRandomPercent":20,chaosDoublePercent:20,"chaosHandsTravel":true,"chaosDirection":"left","chaosCycloneTrigger":"round","chaosFlipMode":"order","chaosWords":"yes\nno\nokay\nliterally\nactually","chaosDares":"Speak like a pirate until your next turn\nDo a dramatic victory pose\nNarrate your next move like a sports commentator", allowTrading: true, tradeSlaps: true, boxingDuels: true, game: 'bluff', background: 'forest', camera: 'third', maxPlayers: 8, allowPeeking: false, catchPeeking: true, penalty: 'Speak like a pirate until your next turn', decks: 1, handSize: 7, followSuit: true, targetScore: 31, challengeSeconds: 12, reverseTurns: false, triviaQuestions: 10, triviaSeconds: 30, triviaMode: "ffa", charadeMatchSeconds: 300, charadeCategory: "animals", charadeSeconds: 120, allowSkipping: true, skipPenalty: 0, charadePrompts: '', startingCash: 1500, salary: 200, rentMultiplier: 1, freeParking: true, roundLimit: 15, customNotes: '' };
 export const games: Record<Game, {
     name: string;
     category: string;
@@ -69,6 +74,7 @@ export const games: Record<Game, {
     icon: string;
     players: string;
 }> = {
+    deepPicks:{name:'Deep Picks',category:'PARTY',description:'Find rare answers or outlast friends in Puffer Showdown.',icon:'✺',players:'1–8'},
     pool:{name:'Pool',category:'TABLETOP',description:'Read the angles. Sink the rack. Pick 8-ball, 9-ball or cutthroat.',icon:'⑧',players:'1–8'},
     sudoku:{name:'Sudoku',category:'TABLETOP',description:'Fill the shared grid. Find the logic. Earn your points.',icon:'▦',players:'1–8'},
     wordle:{name:'Wordle',category:'PARTY',description:'One secret word. Six private guesses. Race for points.',icon:'▤',players:'1–8'},
@@ -116,6 +122,7 @@ export interface Tile {
     owner?: string;
 }
 export interface Room {
+ deep?:DeepState;
  pool?:PoolState;
  puzzle?:PuzzleState;
  music?:import('./music.js').MusicState;
@@ -206,7 +213,8 @@ export interface Room {
 export type PublicPlayer = Omit<Player, 'hand'> & {
     handCount: number;
 };
-export type View = Omit<Room, 'puzzle' | 'players' | 'deck' | 'charadeBag' | 'lastPlay' | 'charade' | 'duel' | 'tradeOffers' | 'trivia' | 'solitaire' | 'scribble' | 'raid' | 'poker' | 'werewolf' | 'blackjack'> & {
+export type View = Omit<Room, 'deep' | 'puzzle' | 'players' | 'deck' | 'charadeBag' | 'lastPlay' | 'charade' | 'duel' | 'tradeOffers' | 'trivia' | 'solitaire' | 'scribble' | 'raid' | 'poker' | 'werewolf' | 'blackjack'> & {
+    deep?: Omit<DeepState, 'index' | 'seen' | 'acted'>;
     puzzle?:PuzzleView;
     spectating?:boolean;serverNow?:number;blackoutHidden?:boolean;werewolf?:WerewolfView;blackjack?:BlackjackView;
     poker?:PokerView;
