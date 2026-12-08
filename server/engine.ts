@@ -498,10 +498,25 @@ function actPresented(r: Room, id: string, a: Action): { peek?: Card[] } | void 
     const from = p?.position, oldScore = p?.score, oldHandLength=p.hand.length;
     const challenged = a.type === "challenge" && r.lastPlay ? {player:r.lastPlay.player, liar:r.lastPlay.cards.some(c=>c.rank!==r.lastPlay!.claim), cards:r.lastPlay.cards.map(c=>({...c})), count:r.pile.length} : undefined;
     const allPassed = a.type === 'bid' && a.value === 0 && r.bidPassed.length === 3 && !r.bidder;
+    const deepScoreFactor = r.chaos?.modifier?.face === 1 ? 2 : r.chaos?.modifier?.face === 2 ? 0 : 1;
     const result = actInternal(r, id, a);
     if(a.type==='play'&&r.rules.game==='cards')r.bluffPlays++;
     if(['chat','guess','triviaAnswer','scribbleGuess','puzzleGuess','deepAnswer'].includes(a.type)&&typeof a.text==='string')checkBanned(r,id,a.text,chaosBeforeAction.phase==='playing');
     chaosAfter(r,chaosBeforeAction,a.type);
+    if (a.type === 'deepAnswer' && r.deep?.mode === 'points') {
+        const picks = r.deep.used.length ? r.deep.used : r.deep.recap.at(-1)?.used;
+        const pick = picks?.at(-1);
+        const reveal = r.events.find(event => event.id > chaosBeforeAction.event && event.kind === 'deepCorrect');
+        if (pick && reveal) {
+            const adjustments = r.events.filter(event => event.id > reveal.id);
+            const tax = adjustments.some(event => event.kind === 'chaosRobin' && event.actor === id) ? 1 : 0;
+            const multiplier = adjustments.find(event => event.kind === 'chaosCoin' && event.actor === id);
+            const doubled = multiplier ? multiplier.data.won ? 2 : 0 : 1;
+            const fine = r.events.some(event => event.id > reveal.id && event.kind === 'chaosPenalty' && event.actor === id) ? 1 : 0;
+            pick.awarded = Math.max(0, Math.max(0,pick.points - fine) * doubled * deepScoreFactor - tax);
+            reveal.data.points = pick.awarded;
+        }
+    }
     commitChaosAction(r,a,snapshot);finishEffects(r);
 
     if(['endGame','restart','lobby'].includes(a.type))invalidateChaos(r);

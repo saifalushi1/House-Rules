@@ -1,4 +1,4 @@
-import {deepPlay,deepSettings,bindDeep,showDeepCorrection} from './deep-picks-ui';
+import {deepPlay,deepSettings,bindDeep,showDeepCorrection,showDeepRecapPage,showDeepPoints} from './deep-picks-ui';
 import './deep-picks.css';
 import {poolPlay,poolSettings,bindPool,mountPool,poolAimAt} from './pool-ui';
 import './pool.css';
@@ -65,6 +65,7 @@ function connect() { clearTimeout(reconnectTimer); socket = new WebSocket(`${loc
     render();
 } if (msg.type === 'state') {
     const first = !room;
+    if (room?.deep?.recapPrompts && (msg.room.phase !== 'finished' || room.gameInstance !== msg.room.gameInstance)) document.querySelector('.deep-recap-modal')?.closest('.modal-backdrop')?.remove();
     if (room?.gameInstance !== msg.room.gameInstance || room?.deep?.serial !== msg.room.deep?.serial) {
         const input = document.querySelector<HTMLInputElement>('#deep-answer');
         if (input) input.value = '';
@@ -95,6 +96,7 @@ function connect() { clearTimeout(reconnectTimer); socket = new WebSocket(`${loc
     history.replaceState(null, '', location.pathname);
     render();
 } if(msg.type==='musicResults')music.resultsMessage(msg);if(msg.type==='musicError')music.searchError(msg);
+if(msg.type==='deepRecapPage')showDeepRecapPage(msg);
 if (msg.type === 'deepCorrection'){showDeepCorrection(msg.correction,msg.serial,room);toast('Did you mean '+msg.correction+'? Submit to confirm.');} if (msg.type === 'error'){music.error(msg.message);toast(msg.message);} if (msg.type === 'peek') {
     peek = msg.cards;
     renderPlay();
@@ -516,7 +518,7 @@ function presentEvents() {
   if(eventRoom!==room.code){eventRoom=room.code;seenEvent=room.events.at(-1)?.id||0;return;}
   const fresh=room.events.filter(e=>e.id>seenEvent);if(!fresh.length)return;
   seenEvent=fresh.at(-1)!.id;
-  for(const e of fresh){if(Date.now()-e.at>5000)continue;scene?.play(e);audio.play(e);}
+  for(const e of fresh){if(Date.now()-e.at>5000)continue;showDeepPoints(e,id);scene?.play(e);audio.play(e);}
   const event=[...fresh].reverse().find(e=>e.kind.startsWith('chaos')&&e.kind!=='chaosHot') || fresh.find(e=>e.kind==='challenge') || fresh.find(e=>e.kind==='slap') || fresh.find(e=>e.kind==='trick') || fresh.find(e=>e.kind==='win') || [...fresh].reverse().find(e=>labels[e.kind]);if(!event)return;
   
   const layer=document.querySelector('#effects-layer')!;clearTimeout(effectTimer);

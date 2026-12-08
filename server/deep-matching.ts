@@ -1,5 +1,5 @@
 export type DeepAnswer = { label: string; points: number; keys: string[] };
-export type DeepCategory = { prompt: string; answers: DeepAnswer[]; family?: string; group?: string };
+export type DeepCategory = { prompt: string; answers: DeepAnswer[]; family?: string; limited?: boolean; size?: number };
 
 export function answerKey(value: string) {
   return value.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]/g, '');

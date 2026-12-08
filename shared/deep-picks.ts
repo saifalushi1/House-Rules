@@ -10,6 +10,10 @@ export interface DeepState {
   seen: number[];
   acted: string[];
   rarity: Record<string, number>;
-  used: { label: string; player: string; points: number }[];
+  used: DeepPick[];
+  recap: { index: number; rarity: Record<string, number>; used: DeepPick[] }[];
   last: string;
 }
+
+export interface DeepPick { label: string; player: string; points: number; awarded?: number }
+export interface DeepRecapPage { index: number; start: number; total: number; instance: number; rows: { label: string; picks: number; value: number; earned?: number }[] }

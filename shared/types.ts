@@ -214,7 +214,7 @@ export type PublicPlayer = Omit<Player, 'hand'> & {
     handCount: number;
 };
 export type View = Omit<Room, 'deep' | 'puzzle' | 'players' | 'deck' | 'charadeBag' | 'lastPlay' | 'charade' | 'duel' | 'tradeOffers' | 'trivia' | 'solitaire' | 'scribble' | 'raid' | 'poker' | 'werewolf' | 'blackjack'> & {
-    deep?: Omit<DeepState, 'index' | 'seen' | 'acted' | 'rarity'>;
+    deep?: Omit<DeepState, 'index' | 'seen' | 'acted' | 'rarity' | 'recap'> & { recapPrompts?: string[] };
     puzzle?:PuzzleView;
     spectating?:boolean;serverNow?:number;blackoutHidden?:boolean;werewolf?:WerewolfView;blackjack?:BlackjackView;
     poker?:PokerView;

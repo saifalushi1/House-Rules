@@ -1,7 +1,7 @@
 import { randomInt } from 'node:crypto';
 import type { Action, Room } from '../shared/types.js';
 import { deepCategories, rarityFor, recordPick } from './deep-picks-bank.js';
-import { DeepCorrection, matchDeepAnswer } from './deep-matching.js';
+import { DeepCorrection, matchDeepAnswer, answerKey } from './deep-matching.js';
 import { emit } from './interactions.js';
 
 import type { DeepState } from '../shared/deep-picks.js';
@@ -10,7 +10,7 @@ function nextPrompt(state: DeepState, playerCount: number) {
   const seen = new Set(state.seen);
   const families = new Map<string, number[]>();
   for (const [index, category] of deepCategories.entries()) {
-    if (seen.has(index) || category.answers.length < playerCount) continue;
+    if (seen.has(index) || (category.size ?? category.answers.length) < playerCount) continue;
     const family = category.family ?? 'General knowledge';
     const choices = families.get(family) ?? [];
     choices.push(index);
@@ -22,7 +22,7 @@ function nextPrompt(state: DeepState, playerCount: number) {
   const groups = [...families.values()];
   const choices = groups[randomInt(groups.length)];
   state.index = choices[randomInt(choices.length)];
-  state.rarity = state.mode === 'points' ? rarityFor(state.index) : {};
+  state.rarity = rarityFor(state.index);
   state.seen.push(state.index);
   state.prompt = deepCategories[state.index].prompt;
   state.used = [];
@@ -37,7 +37,7 @@ function resetClock(room: Room) {
 
 export function startDeep(room: Room) {
   if (room.rules.game !== 'deepPicks') return;
-  room.deep = { mode: room.rules.deepMode, prompt: '', index: 0, round: 1, serial: 0, ends: 0, lives: Object.fromEntries(room.players.map(p => [p.id, room.rules.deepLives])), seen: [], acted: [], rarity: {}, used: [], last: 'Name an answer that fits the category.' };
+  room.deep = { mode: room.rules.deepMode, prompt: '', index: 0, round: 1, serial: 0, ends: 0, lives: Object.fromEntries(room.players.map(p => [p.id, room.rules.deepLives])), seen: [], acted: [], rarity: {}, recap: [], used: [], last: 'Name an answer that fits the category.' };
   nextPrompt(room.deep, room.players.length);
   resetClock(room);
 }
@@ -53,9 +53,11 @@ function advance(room: Room) {
   const alive = room.players.filter(p => state.lives[p.id] > 0);
   state.serial++;
   if (state.mode === 'puffer' && alive.length === 1) return finish(room, [alive[0].id]);
-  const categoryFull = state.used.length === deepCategories[state.index].answers.length;
+  const category = deepCategories[state.index];
+  const categoryFull = state.used.length === (category.size ?? category.answers.length);
   const newRound = state.mode === 'points' ? state.acted.length === room.players.length : categoryFull;
   if (newRound) {
+    const previous = { index: state.index, rarity: state.rarity, used: state.used };
     if ((state.mode === 'points' && state.round >= room.rules.deepRounds) || !nextPrompt(state, room.players.length)) {
       if (state.mode === 'puffer') {
         const best = Math.max(...alive.map(p => state.lives[p.id]));
@@ -64,6 +66,7 @@ function advance(room: Room) {
       const best = Math.max(...room.players.map(p => p.score));
       return finish(room, room.players.filter(p => p.score === best).map(p => p.id));
     }
+    state.recap.push(previous);
     state.round++;
     room.round = state.round;
     state.acted = [];
@@ -113,18 +116,38 @@ export function handleDeep(room: Room, id: string, action: Action) {
   if (state.used.some(previous => previous.label === answer.label)) throw Error('That answer has already been used.');
   const player = room.players[room.turn];
   const points = state.mode === 'points' ? state.rarity[answer.label] ?? answer.points : 0;
-  if (state.mode === 'points') recordPick(state.index, answer.label);
+  recordPick(state.index, answer.label);
   player.score += points;
   state.used.push({ label: answer.label, player: id, points });
   state.acted.push(id);
   state.last = `${player.name} answered ${answer.label}${points ? ` for ${points} ${points === 1 ? 'point' : 'points'}` : ' and passed the puffer'}.`;
-  emit(room, 'deepCorrect', id, undefined, { text: state.last });
+  emit(room, 'deepCorrect', id, undefined, { text: state.last, ...(state.mode === 'points' ? { points } : {}) });
   advance(room);
   return true;
 }
 
 export function deepView(room: Room) {
   if (!room.deep || room.phase === 'lobby') return;
-  const { index, seen, acted, rarity, ...publicState } = room.deep;
-  return publicState;
+  const { index, seen, acted, rarity, recap, ...publicState } = room.deep;
+  return { ...publicState, used: publicState.used.slice(-32), ...(room.phase === 'finished' ? { recapPrompts: [...recap.map(round => deepCategories[round.index].prompt), publicState.prompt] } : {}) };
+}
+
+export function deepRecapPage(room: Room, index: unknown, start: unknown, filter: unknown, query: unknown) {
+  const state = room.deep;
+  if (room.phase !== 'finished' || room.rules.game !== 'deepPicks' || !state) throw Error('The recap opens when the match ends.');
+  if (typeof index !== 'number' || !Number.isSafeInteger(index) || index < 0 || index > state.round - 1) throw Error('Choose a played prompt.');
+  if (typeof start !== 'number' || !Number.isSafeInteger(start) || start < 0) throw Error('Choose a valid answer page.');
+  const round = state.recap[index] ?? { index: state.index, rarity: state.rarity, used: state.used };
+  const category = deepCategories[round.index];
+  const gate = new Map(round.used.map(pick => [pick.label, pick]));
+  const search = typeof query === 'string' ? answerKey(query.slice(0, 80)) : '';
+  const rows = category.answers.flatMap(answer => {
+    const value = round.rarity[answer.label] ?? answer.points;
+    const pick = gate.get(answer.label);
+    if ((filter === 'picked' && !pick) || (filter === 'common' && value !== 1) || (filter === 'rare' && value !== 3)) return [];
+    if (search && !answer.keys.some(key => key.includes(search))) return [];
+    return [{ label: answer.label, picks: pick ? 1 : 0, value, earned: pick?.awarded ?? pick?.points }];
+  });
+  rows.sort((a,b) => b.picks - a.picks || (filter === 'common' ? a.value - b.value : b.value - a.value) || a.label.localeCompare(b.label));
+  return { index, start, total: rows.length, rows: rows.slice(start, start + 50), instance: room.gameInstance };
 }

@@ -1,3 +1,4 @@
+import { deepRecapPage } from './deep-picks.js';
 import { DeepCorrection } from './deep-matching.js';
 import {musicHTTP} from './music-http.js';
 import {authorizeMusic,queueMusic} from './music.js';
@@ -152,6 +153,11 @@ wss.on('connection', (ws, req) => {
             const r = rooms.get(s.room || '');
             if (!r)
                 throw new Error('Join a room first.');
+            if (msg.type === 'deepRecap') {
+                const page = deepRecapPage(r,msg.index,msg.start,msg.filter,msg.query);
+                send(ws,{type:'deepRecapPage', ...page, request:msg.request});
+                return;
+            }
             if(msg.type==='musicAdd'){
                 authorizeMusic(r,s.id);if(musicLookupBusy)throw Error('Wait a moment before adding another song.');musicLookupBusy=true;
                 try{if(typeof msg.track!=='string')throw Error('Choose a song from search.');const track=await getMusicTrack(msg.track);if(s.room!==r.code||s.socket!==ws||rooms.get(r.code)!==r)return;queueMusic(r,s.id,track);broadcast(r);}finally{musicLookupBusy=false;}

@@ -33,6 +33,10 @@ Requires **Node.js 22.12 or newer**. Run commands from the project folder.
 
 Double-click **Start House Rules.cmd**. It uses the installed Node.js runtime (or the bundled Codex runtime), installs missing dependencies, builds if necessary and starts the server. Keep its terminal open while playing; press **Ctrl+C** to stop.
 
+### Build a shareable Windows copy
+
+Double-click **Build House Rules.cmd** to create a ZIP under `releases/`. Send the ZIP to another Windows host. They extract it, install Node.js 22.12 or newer if needed, and double-click **Start House Rules.cmd** inside. The archive includes the built game and its runtime dependency. It excludes local environment settings, music service data, and Git history.
+
 ### Terminal setup
 
 ```powershell
@@ -971,7 +975,7 @@ Set **1–5 racks to win**, a **15–180 second shot clock**, called pockets for
 
 ### Deep Picks
 
-Choose **Deep Picks → Game rules → Mode**. Rare Answers awards one to three points and gives each player one turn per category. Initial tiers use curated familiarity and a common-word list. Once enough answers have been picked for a prompt, the server uses its own per-prompt popularity counts. A category locks its point values when it opens. Counts reset when the server restarts. Highest total wins. Puffer Showdown passes the puffer after each valid unused answer. Running out of time or passing costs a life, and the turn clock shortens every four turns. Last player standing wins. If the category bank is exhausted, the players with the most lives share the win on a tie. Both modes use 1,373 distinct prompts with at least 18 accepted answers each. The mix includes curated general knowledge and generated word, geography and number challenges. Prompt draws alternate topics while another topic is available and never reuse a prompt within a match. The word challenges reuse the [licensed dictionary](server/PUZZLE-DATA-LICENSE.md). Accepted abbreviations and aliases resolve immediately to their canonical answer. A unique close typo in a knowledge prompt fills a private suggestion that you can submit to confirm. Exact spelling and digits matter when they are part of the challenge itself.
+Choose **Deep Picks → Game rules → Mode**. Rare Answers awards one to three points and gives each player one turn per category. Initial tiers use curated familiarity and a common-word list. Once enough answers have been picked for a prompt, the server uses its own per-prompt popularity counts. A category locks its point values when it opens. Counts reset when the server restarts. Highest total wins. Puffer Showdown passes the puffer after each valid unused answer. Running out of time or passing costs a life, and the turn clock shortens every four turns. Last player standing wins. If the category bank is exhausted, the players with the most lives share the win on a tie. Both modes use 1,660 distinct prompts. The 1,554 broad prompts have at least 1,000 answers each. Finite prompts such as country filters, NBA teams, and curated topic lists use smaller banks. The match recap lets you browse every played prompt and filter or search common, rare, picked, and all answers. It shows match pick counts, base point values, and points awarded after score multipliers and taxes. In Showdown, the values are rarity ratings and players compete on lives. The answer catalog uses [offline open data](server/DEEP-PICKS-DATA.md). Prompt draws alternate topics while another topic is available and never reuse a prompt within a match. The word challenges reuse the [licensed dictionary](server/PUZZLE-DATA-LICENSE.md). Accepted abbreviations and aliases resolve immediately to their canonical answer. A unique close typo in a knowledge prompt fills a private suggestion that you can submit to confirm. Exact spelling and digits matter when they are part of the challenge itself.
 
 | Chaos | Rare Answers | Puffer Showdown |
 | --- | --- | --- |

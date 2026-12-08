@@ -1,38 +1,59 @@
-import { puzzleDictionary } from './puzzle-dictionary.js';
+import { deepWords } from './deep-dictionary.js';
+import { deepCities } from './deep-cities.js';
 import { puzzleAnswers } from './puzzle-words.js';
+import { answerKey } from './deep-matching.js';
 
-export type PromptSeed = { prompt: string; family: string; answers: string[]; familiar: Set<string>; group?: string };
-
-const familiarWords = new Set(puzzleAnswers.map(word => word.toLowerCase()));
-const words = [...puzzleDictionary].map(word => word.toLowerCase());
-const alphabet = 'abcdefghijklmnopqrstuvwxyz';
-const vowels = /[aeiou]/g;
+export type PromptSeed = { prompt: string; family: string; answers: string[]; familiar: Set<string>; limited?: boolean };
 
 export function generatedPrompts(): PromptSeed[] {
   const prompts: PromptSeed[] = [];
-  const answerSets = new Set<string>();
-  function add(prompt: string, family: string, answers: string[], familiar: Set<string>, group?: string) {
-    if (answers.length < 18) return;
-    const key = [...answers].sort().join('|');
-    if (answerSets.has(key)) return;
-    answerSets.add(key);
-    prompts.push({ prompt, family, answers, familiar, group });
+  const signatures = new Set<string>();
+  function add(prompt: string, family: string, answers: string[], familiar: Set<string>, limited = false) {
+    if (answers.length < (limited ? 18 : 1000)) return;
+    // Each input is already sorted or follows a fixed order. Hash the membership without retaining another copy of the list.
+    let hash = 2166136261;
+    for (const answer of answers) for (const c of answer + '|') hash = Math.imul(hash ^ c.charCodeAt(0), 16777619);
+    const signature = `${family}:${answers.length}:${hash}`;
+    if (signatures.has(signature)) return;
+    signatures.add(signature);
+    prompts.push({ prompt, family, answers, familiar, limited });
   }
 
+  const alphabet = 'abcdefghijklmnopqrstuvwxyz';
+  const familiarWords = new Set(puzzleAnswers.map(word => word.toLowerCase()));
+  const letterBit = (letter: string) => 1 << (letter.charCodeAt(0) - 97);
+  const indexed = deepWords.map(word => ({ word, letters: [...word].reduce((mask, letter) => mask | letterBit(letter), 0) }));
   for (const letter of alphabet) {
-    const upper = letter.toUpperCase();
-    for (const other of alphabet) {
-      const also = other.toUpperCase();
-      if (other !== letter) {
-        add(`Give a five-letter word that starts with ${upper} and contains ${also}.`, 'Words', words.filter(w => w[0] === letter && w.includes(other)), familiarWords, 'word-start-contains');
-        add(`Give a five-letter word that ends in ${upper} and contains ${also}.`, 'Words', words.filter(w => w[4] === letter && w.includes(other)), familiarWords, 'word-end-contains');
+    const uppercase = letter.toUpperCase();
+    const bit = letterBit(letter);
+    const containing = indexed.filter(entry => entry.letters & bit);
+    const starting = containing.filter(({word}) => word.startsWith(letter));
+    const ending = containing.filter(({word}) => word.endsWith(letter));
+    for (const [min, max] of [[3,7],[5,9],[7,11],[9,14]]) {
+      for (const [condition, pool] of [['starts with',starting],['ends with',ending],['contains',containing]] as const) {
+        add(`Name an English word of ${min} to ${max} letters that ${condition} ${uppercase}.`, 'Words', pool.filter(({word}) => word.length >= min && word.length <= max).map(({word}) => word), familiarWords);
       }
-      add(`Give a five-letter word that starts with ${upper} and ends in ${also}.`, 'Words', words.filter(w => w[0] === letter && w[4] === other), familiarWords, 'word-start-end');
     }
-    for (const count of [1, 2, 3]) {
-      add(`Give a five-letter word containing ${upper} and exactly ${count} vowel ${count === 1 ? 'letter' : 'letters'} (A, E, I, O, U).`, 'Words', words.filter(w => w.includes(letter) && w.match(vowels)?.length === count), familiarWords, 'word-vowels');
+    for (const other of alphabet) {
+      if (letter === other) continue;
+      const second = other.toUpperCase();
+      const flag = letterBit(other);
+      if (other > letter) add(`Name an English word containing both ${uppercase} and ${second}.`, 'Words', containing.filter(entry => entry.letters & flag).map(({word}) => word), familiarWords);
+      add(`Name an English word starting with ${uppercase} that also contains ${second}.`, 'Words', starting.filter(entry => entry.letters & flag).map(({word}) => word), familiarWords);
+      add(`Name an English word ending in ${uppercase} that also contains ${second}.`, 'Words', ending.filter(entry => entry.letters & flag).map(({word}) => word), familiarWords);
     }
-    add(`Give a five-letter word containing ${upper} with a repeated letter.`, 'Words', words.filter(w => w.includes(letter) && new Set(w).size < 5), familiarWords, 'word-repeats');
+  }
+
+  const famousCities = new Set(['London','Paris','Tokyo','New York City','Rome','Sydney','Toronto','Cairo','Dubai','Madrid','Berlin','Chicago','Boston']);
+  const cities = deepCities.map(label => ({label, key: answerKey(label)}));
+  for (const letter of alphabet) {
+    const uppercase = letter.toUpperCase();
+    const containing = cities.filter(city => city.key.includes(letter));
+    add(`Name a city with ${uppercase} in its name.`, 'Cities', containing.map(city => city.label), famousCities);
+    for (const other of alphabet) {
+      if (other <= letter) continue;
+      add(`Name a city whose name contains both ${uppercase} and ${other.toUpperCase()}.`, 'Cities', containing.filter(city => city.key.includes(other)).map(city => city.label), famousCities);
+    }
   }
 
   const displayNames = new Intl.DisplayNames(['en'], { type: 'region' });
@@ -41,27 +62,19 @@ export function generatedPrompts(): PromptSeed[] {
   const familiarCountries = new Set(['United States','United Kingdom','Canada','France','Germany','Italy','Brazil','Australia','China','Japan','India','Mexico','Spain','Russia']);
   for (const letter of alphabet) {
     const upper = letter.toUpperCase();
-    add(`Name a country whose English name contains the letter ${upper}.`, 'Geography', countries.filter(country => country.normalized.includes(letter)).map(country=>country.label), familiarCountries);
+    add(`Name a country whose English name contains the letter ${upper}.`, 'Geography', countries.filter(country => country.normalized.includes(letter)).map(country=>country.label), familiarCountries, true);
     for (const other of alphabet) {
       if (other <= letter) continue;
-      add(`Name a country whose English name contains both ${upper} and ${other.toUpperCase()}.`, 'Geography', countries.filter(country=>country.normalized.includes(letter)&&country.normalized.includes(other)).map(country=>country.label), familiarCountries, 'countries-letters');
+      add(`Name a country whose English name contains both ${upper} and ${other.toUpperCase()}.`, 'Geography', countries.filter(country=>country.normalized.includes(letter)&&country.normalized.includes(other)).map(country=>country.label), familiarCountries, true);
     }
   }
 
-  const nums = Array.from({ length: 901 }, (_, i) => i + 99);
-  const familiarNumbers = new Set(nums.filter(n => n % 10 === 0 || n < 150).map(String));
-  for (let a = 2; a <= 19; a++) {
-    const multiples = nums.filter(n => n >= 100 && n % a === 0);
-    add(`Give a three-digit multiple of ${a}.`, 'Numbers', multiples.map(String), familiarNumbers);
-    for (let digit = 0; digit <= 9; digit++) {
-      add(`Give a three-digit multiple of ${a} that contains the digit ${digit}.`, 'Numbers', multiples.filter(n=>String(n).includes(String(digit))).map(String), familiarNumbers, 'multiples-digit');
-      if (digit < 1) continue;
-      add(`Give a multiple of ${a} from ${digit * 100} to ${digit * 100 + 99}.`, 'Numbers', multiples.filter(n=>Math.floor(n / 100) === digit).map(String), familiarNumbers, 'multiples-range');
-    }
-  }
-  for (let sum = 5; sum <= 22; sum++) {
-    for (const parity of ['even','odd']) {
-      add(`Give an ${parity} three-digit number whose digits add to ${sum}.`, 'Numbers', nums.filter(n=>n>=100 && n%2===Number(parity==='odd') && [...String(n)].reduce((total,d)=>total+Number(d),0)===sum).map(String), familiarNumbers, 'digits-sum');
+  const nums = Array.from({ length: 99000 }, (_, i) => i + 1000);
+  const familiarNumbers = new Set(nums.filter(n => n % 100 === 0).map(String));
+  for (let divisor = 2; divisor <= 24; divisor++) {
+    const multiples = nums.filter(n => n % divisor === 0).map(String);
+    for (const digit of '0123456789') {
+      add(`Give a multiple of ${divisor} between 1,000 and 99,999 that contains the digit ${digit}.`, 'Numbers', multiples.filter(n => n.includes(digit)), familiarNumbers);
     }
   }
   return prompts;

@@ -1,9 +1,11 @@
+import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeRoom, player, start, act, tick, view } from '../server/engine.js';
 import { defaults, type Rules, type Room } from '../shared/types.js';
 import { matchDeepAnswer, DeepCorrection } from '../server/deep-matching.js';
 import { deepCategories, recordPick, rarityFor } from '../server/deep-picks-bank.js';
+import { deepRecapPage } from '../server/deep-picks.js';
 import { validateRules } from '../shared/rules.js';
 import { chaosRules, type ChaosToggle } from '../shared/chaos.js';
 import { availableDieFaces, chaosUnavailable } from '../shared/chaos-policy.js';
@@ -106,15 +108,15 @@ test('final points winner reflects chaos scoring', () => {
   assert.equal(room.winner, 'Player 1');
 });
 
-test('all playable prompts have distinct answer sets and at least eighteen canonical answers', () => {
+test('all playable prompts have distinct answer sets and the minimum for their topic', () => {
   assert.ok(deepCategories.length >= 1000);
   assert.equal(new Set(deepCategories.map(c => c.prompt)).size, deepCategories.length);
   const signatures = new Set<string>();
   for (const category of deepCategories) {
-    assert.ok(category.answers.length >= 18, category.prompt);
+    assert.ok(category.answers.length >= (category.limited ? 18 : 1000), category.prompt);
     const canonical = category.answers.map(a => a.keys[0]);
     assert.equal(new Set(canonical).size, canonical.length, category.prompt);
-    const signature = canonical.sort().join('|');
+    const signature = createHash('sha256').update(canonical.sort().join('|')).digest('hex');
     assert.ok(!signatures.has(signature), category.prompt);
     signatures.add(signature);
   }
@@ -129,8 +131,10 @@ test('both modes draw new categories over long matches, even after exhausting a 
   assert.equal(new Set(rare.deep!.seen).size, 6);
   const showdown = game('puffer', 8);
   for (let round = 0; round < 12; round++) {
-    const category = deepCategories[showdown.deep!.index];
-    for (const pick of category.answers) answer(showdown, pick.label);
+    const state = showdown.deep!;
+    const category = deepCategories[state.index];
+    state.used = category.answers.slice(0,-1).map(pick => ({label:pick.label,player:'p0',points:0}));
+    answer(showdown, category.answers.at(-1)!.label);
   }
   assert.equal(new Set(showdown.deep!.seen).size, 13);
 });
@@ -163,4 +167,43 @@ test('local popularity data uses prompt-specific counts after a minimum sample',
   recordPick(index, 'Fatalii');
   assert.deepEqual(['Jalapeño','Pequin','Fatalii','Datil'].map(label => rarityFor(index)[label]), [1,2,3,3]);
   assert.deepEqual(rarityFor(3), {});
+});
+
+test('recap gates the catalog until the match ends and preserves prompt ratings, picks and chaos-adjusted awards', () => {
+  const room = game('points', 2, {deepRounds:2,chaosTableFlip:true});
+  const state = room.deep!;
+  state.index = 0;
+  state.prompt = deepCategories[0].prompt;
+  state.seen = [0];
+  state.rarity = {};
+  assert.throws(() => deepRecapPage(room,0,0,'all',''), /match ends/);
+  assert.equal(view(room,'p0').deep?.recapPrompts,undefined);
+  applyChaosDie(room,1);
+  answer(room,'OKC');
+  answer(room,'Lakers');
+  assert.equal(state.recap.length,1);
+  act(room,'p0',{type:'endGame'});
+  assert.equal(view(room,'p0').deep?.recapPrompts?.length,2);
+  const found = deepRecapPage(room,0,0,'picked','OKC');
+  assert.deepEqual(found.rows,[{label:'Oklahoma City Thunder',picks:1,value:2,earned:4}]);
+  assert.ok(deepRecapPage(room,0,0,'rare','').rows.every(row=>row.value===3));
+  assert.ok(deepRecapPage(room,0,0,'common','').rows.every(row=>row.value===1));
+  assert.throws(() => deepRecapPage(room,2,0,'all',''), /played prompt/);
+});
+
+test('Showdown recap paginates broad answer banks and distinguishes value from earned points', () => {
+  const room = game('puffer',2,{deepLives:1});
+  const index = deepCategories.findIndex(c => !c.limited);
+  room.deep!.index = index;
+  const pick = deepCategories[index].answers[0];
+  answer(room,pick.label);
+  room.deep!.ends=1;
+  tick(room);
+  const first = deepRecapPage(room,0,0,'all','');
+  const second = deepRecapPage(room,0,50,'all','');
+  assert.ok(first.total>=1000);
+  assert.equal(first.rows.length,50);
+  assert.equal(first.rows[0].picks,1);
+  assert.equal(first.rows[0].earned,0);
+  assert.ok(!second.rows.some(row => first.rows.some(a => a.label===row.label)));
 });
