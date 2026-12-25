@@ -169,14 +169,7 @@ export class GameScene {
   animate=()=>{
     requestAnimationFrame(this.animate);const now=performance.now();this.environment.animate(now);this.poolFX.frame();this.spectatorFX.frame();this.chaosFX.update();for(const t of [...this.tweens]){if(now<t.start)continue;const progress=Math.min(1,(now-t.start)/t.duration);t.step(progress);if(progress===1){this.tweens.splice(this.tweens.indexOf(t),1);t.done?.();}}
     const boxing=!!this.room?.raid&&this.room.raid.phase!=='offer';
-    const pokerOffset=!boxing&&this.game==='poker'&&!!this.room&&this.room.phase!=='lobby',w=this.el.clientWidth,h=this.el.clientHeight;
     const boardView=!boxing&&this.mode!=='first'&&this.room?.phase==='playing'&&['life','property'].includes(this.game);
-    const puzzleView=!boxing&&this.mode!=='first'&&this.room?.phase==='playing'&&['sudoku','wordle','blackjack'].includes(this.game);
-    if(boardView||puzzleView){
-      const overlay=this.el.parentElement?.querySelector<HTMLElement>('#play-panel');
-      const shift=overlay?(boardView?Math.min(.12,Math.max(.055,(overlay.offsetHeight-65)/(2*h))):.15):0;
-      if(this.camera.view?.offsetY!==h*shift||this.camera.view.fullWidth!==w||this.camera.view.fullHeight!==h||!this.camera.view.enabled)this.camera.setViewOffset(w,h,0,h*shift,w,h);
-    }else if(pokerOffset){if(!this.camera.view?.enabled||this.camera.view.offsetY!==h*.23||this.camera.view.fullWidth!==w||this.camera.view.fullHeight!==h)this.camera.setViewOffset(w,h,0,h*.23,w,h);}else if(this.camera.view?.enabled)this.camera.clearViewOffset();
     const angle=this.seatAngle(this.self);
     for(const card of this.pieces.children)if(card.userData.seat!==undefined)card.visible=!(this.mode==='first'&&card.userData.seat===this.self);
     this.ownHand.visible=now>=this.chaosShotUntil&&!(this.slapShot&&now<this.slapShot.until)&&this.mode==='first'&&this.room?.phase==='playing'&&!this.room.duel&&this.room.busyUntil<=Date.now();
@@ -211,10 +204,13 @@ export class GameScene {
       const distance=Math.max(9.85,6.2/Math.max(.25,this.camera.aspect));
       target=this.closeBoard?new THREE.Vector3(0,distance,1.35):new THREE.Vector3(.35,distance+1.5,5.7);
     }
+    else if(this.room?.phase==='playing'&&this.mode!=='first'&&!this.board&&this.game!=='pool'&&this.camera.aspect>1.15){
+      target=new THREE.Vector3(5.16,6.45,6.8);look.set(0,.75,0);
+    }
     else if(this.game==='pool'){const distance=Math.max(4.2,7/Math.max(.5,this.camera.aspect));target=this.mode==='first'?new THREE.Vector3(0,1+distance*.85,distance*.65):new THREE.Vector3(0,1+distance,distance*.25);look.set(0,1,0);}
     else if(this.game==='jackaroo'){target=this.mode==='first'?new THREE.Vector3(Math.sin(angle)*7.6,7.2,Math.cos(angle)*7.6):new THREE.Vector3(0,11.8,3.5);look.set(this.mode==='first'?Math.sin(angle)*1.5:0,1,this.mode==='first'?Math.cos(angle)*1.5:1.35);}
     else if(['darts','beerpong'].includes(this.game)&&this.room?.phase==='playing'&&this.mode==='first'){const shooter=this.actorMap.get(this.room.players[this.room.turn]?.id),base=shooter?.position.clone()||new THREE.Vector3(0,0,3),end=this.game==='darts'?new THREE.Vector3(0,1.5,-.6):new THREE.Vector3(0,1.3,this.room.pong?.team===0?-1.15:1.15),away=base.clone().sub(end).setY(0).normalize(),side=new THREE.Vector3(away.z,0,-away.x);target=base.clone().add(away.multiplyScalar(3)).add(side.multiplyScalar(1.4));target.y=3.4;look.copy(base).lerp(end,.65);look.y=1.2;}
     else target=this.mode==='first'?new THREE.Vector3(Math.sin(angle)*(this.radius+.15),this.board?2.65:1.72,Math.cos(angle)*(this.radius+.15)):this.board?(this.closeBoard&&!this.moving.size?new THREE.Vector3(0,this.game==='rpg'?12.7:7,this.game==='rpg'?6:1.2):new THREE.Vector3(.5,8.4,5.7)):new THREE.Vector3(6.7,7.4,8.8);
-    if(!boxing && this.board && this.mode!=='first'&&!this.room?.duel)look.y=.9;if(!boxing&&this.game==='rpg'&&this.mode!=='first')look.z=1.5;for(const token of this.tokenMap.values())if(token.userData.ring)token.userData.ring.scale.setScalar(1+Math.sin(now*.004)*.13);this.camera.position.lerp(target,boxing?.24:boardView?.16:this.slapShot&&now<this.slapShot.until?.3:.06);if(this.shake>.002){this.camera.position.x+=Math.sin(now*.13)*this.shake;this.shake*=.91;}this.camera.lookAt(look);this.camera.updateMatrixWorld();this.aimFX.frame();this.renderer.render(this.scene,this.camera);
+    if(!boxing && this.board && this.mode!=='first'&&!this.room?.duel)look.y=.9;if(!boxing&&this.game==='rpg'&&this.mode!=='first')look.z=1.5;for(const token of this.tokenMap.values())if(token.userData.ring)token.userData.ring.scale.setScalar(1+Math.sin(now*.004)*.13);this.camera.position.lerp(target,boxing?.24:boardView?.16:this.slapShot&&now<this.slapShot.until?.3:.06);if(this.shake>.002){this.camera.position.x+=Math.sin(now*.13)*this.shake;this.shake*=.91;}this.camera.lookAt(look);this.camera.updateMatrixWorld();this.aimFX.frame();if(!(this.room?.scribble&&this.room.phase==='playing'&&!boxing))this.renderer.render(this.scene,this.camera);
   };
 }

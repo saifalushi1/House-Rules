@@ -33,6 +33,8 @@ import { validateRules, orderCards } from '../shared/rules';
 import './style.css';
 import './mobile-layout.css';
 import './table-call.css';
+import './play-space.css';
+import './studio.css';
 import {tableCall} from './table-call';
 import { GameScene } from './scene';
 import { defaults, games, type Action, type Card, type Game, type Rules, type View } from '../shared/types';
@@ -88,6 +90,10 @@ function connect() { clearTimeout(reconnectTimer); socket = new WebSocket(`${loc
     if(room?.gameInstance!==msg.room.gameInstance||room?.phase!==msg.room.phase){
         clearTimeout(effectTimer);
         document.querySelector('#effects-layer')!.replaceChildren();
+    }
+    if(room?.scribble?.index!==msg.room.scribble?.index){
+        const guess=document.querySelector<HTMLInputElement>('#scribble-guess');
+        if(guess)guess.value='';
     }
     const previousPhase = room?.phase;
     const changed = JSON.stringify(room?.rules) !== JSON.stringify(msg.room.rules);
@@ -232,6 +238,7 @@ function renderPlay() {
         el.innerHTML = `<div class="host-panel"><div><span class="eyebrow">LET’S GET THE GROUP TOGETHER</span><h2>Every great night starts <br>with an open table.</h2></div><form id="room-form"><label>Your name<input id="player-name" maxlength="24" placeholder="What should we call you?" value="${esc(localStorage.getItem('house-name') || '')}" required></label><div class="host-actions"><button class="primary" type="submit" name="intent" value="create" ${connected ? '' : 'disabled'}>Host a table <span>↗</span></button><button class="secondary" type="submit" name="intent" value="join" ${connected ? '' : 'disabled'}>Join friends</button><button class="secondary" type="submit" name="intent" value="watch" ${connected?'':'disabled'}>Watch as spectator</button></div><input id="room-code" maxlength="6" placeholder="ROOM CODE TO JOIN" aria-label="Room code to join" value="${esc(invite)}"></form></div>`;
         return;
     }
+    if(room.scribble&&room.phase==='playing'&&!room.spectating){el.replaceChildren();return}
     if(room.spectating){el.innerHTML=spectatorPanel(room,id)+puzzlePlay(room,id)+deepPlay(room,id);updateTimers();return;}
     const me = room.players.find(p => p.id === id), myTurn = room.players[room.turn]?.id === id, host = room.host === id;
     if (room.phase === 'lobby') {
@@ -282,7 +289,7 @@ function renderPlay() {
       const t=room.trivia,master=t.master===id,eligible=room.players.filter(p=>p.id!==t.master&&p.connected&&(!t.activePlayer||p.id===t.activePlayer)&&!t.excluded?.includes(p.id)),mine=!master&&(!t.activePlayer||t.activePlayer===id)&&!t.excluded?.includes(id)&&!(draft.triviaFormat==='choices'&&t.attempted?.includes(id));
       content=`<div class="trivia-heading"><span class="eyebrow">${master?'YOU ARE THE TRIVIA MASTER':'TRIVIA ROUND'} · ${draft.triviaMode==='ffa'?'FREE FOR ALL':'TURN BASED'}</span><strong>${t.category?esc(triviaCategories[t.category]):'Choose the round category'}</strong><span>Question ${t.current?t.index+1:0} / ${t.total}</span></div>`;
       if(t.phase==='choose'){content+=master?`<label class="rule-text"><span>Round category · easy or mixed</span><select id="trivia-category">${Object.entries(triviaCategories).map(([key,title])=>`<option value="${key}">${title}</option>`).join('')}</select></label>`:'<p>The trivia master is choosing the category.</p>';controls=master?button('Begin round','triviaBegin',false,'primary'):'';}
-      else{content+=`<div class="trivia-question"><h2>${esc(t.current?.question)}</h2>${t.phase==='question'?`<b class="timer" data-countdown="${t.ends}"></b>`:''}</div><div class="trivia-choices">${t.current?.choices.map(choice=>`<button class="secondary" data-trivia-choice="${esc(choice)}" data-question="${t.current?.id}" ${!mine||t.phase!=='question'?'disabled':''}>${esc(choice)}</button>`).join('')}</div>`;
+      else{content+=`<div class="trivia-question"><h2>${esc(t.current?.question)}</h2>${t.phase==='question'?`<b class="timer" data-countdown="${t.ends}"></b>`:''}</div><div class="trivia-choices">${t.current?.choices.map((choice,i)=>`<button class="secondary" data-option="${String.fromCharCode(65+i)}" data-trivia-choice="${esc(choice)}" data-question="${t.current?.id}" ${!mine||t.phase!=='question'?'disabled':''}>${esc(choice)}</button>`).join('')}</div>`;
         if(master)content+=`<p class="trivia-answer-key">Master's answer: <strong>${esc(t.current?.answer)}</strong></p>`;
         if(t.phase==='question'){
           content+=`<p class="muted">${t.activePlayer?'Answering turn: '+esc(room.players.find(p=>p.id===t.activePlayer)?.name):draft.triviaFormat==='choices'?'First correct choice gets the point.':'First correct typed answer gets the point.'}</p>`;
@@ -345,9 +352,12 @@ function renderPeekQuickEvent(){
     layer.innerHTML=peeker?`<div class="peek-qte" data-expires="${peeker.catchUntil}" role="alert"><strong>${esc(peeker.name)} is peeking at YOUR cards!</strong><button class="danger" data-kind="catch" data-target="${peeker.id}">Slap the peeker ✋ <b data-countdown="${peeker.catchUntil}"></b></button><small>Catch them now · 8-hand peek cooldown</small></div>`:"";
 }
 function updateTimers() {
+ const clock=document.querySelector('.ink-clock');
+ if(clock&&room?.scribble)clock.classList.toggle('urgent',room.scribble.ends-Date.now()-clockOffset<=10000);
  const bell=document.querySelector<HTMLElement>('[data-bell]');
  if(bell&&room?.raid)bell.textContent=Math.max(0,Math.ceil((room.raid.ends-Date.now()-clockOffset)/1000))+'s';
- document.querySelectorAll<HTMLButtonElement>('[data-ready-at]').forEach(b=>{const remaining=Math.max(0,Math.ceil((Number(b.dataset.readyAt)-Date.now())/1000));b.disabled=room?.phase!=='playing'||remaining>0;b.textContent=b.dataset.readyTitle+(remaining?' · '+remaining+'s':'');}); document.querySelectorAll<HTMLElement>(".peek-qte").forEach(el=>{if(Number(el.dataset.expires)<=Date.now())el.remove();}); document.querySelectorAll<HTMLElement>('[data-countdown]').forEach(el => { el.textContent = Math.max(0, Math.ceil((Number(el.dataset.countdown) - Date.now() - clockOffset) / 1000)) + 's'; }); }
+ document.querySelectorAll<HTMLButtonElement>('[data-ready-at]').forEach(b=>{const remaining=Math.max(0,Math.ceil((Number(b.dataset.readyAt)-Date.now())/1000));b.disabled=room?.phase!=='playing'||remaining>0;b.textContent=b.dataset.readyTitle+(remaining?' · '+remaining+'s':'');}); document.querySelectorAll<HTMLElement>(".peek-qte").forEach(el=>{if(Number(el.dataset.expires)<=Date.now())el.remove();}); document.querySelectorAll<HTMLElement>('[data-countdown]').forEach(el => { const remaining=Math.max(0,Math.ceil((Number(el.dataset.countdown)-Date.now()-clockOffset)/1000));
+ el.textContent=remaining+'s';el.classList.toggle('last-seconds',remaining<=10); }); }
 setInterval(updateTimers, 250);
 setInterval(()=>{tickChaosAudio(audio,room);rooftopAudio(audio,room);},100);
 app.addEventListener('click', async (e) => {
@@ -515,6 +525,7 @@ app.addEventListener('change', async (e) => { const el = e.target as HTMLInputEl
     }
 } });
 app.addEventListener('submit', e => {
+    if((e.target as HTMLFormElement).method==='dialog')return;
     e.preventDefault();
     const form = e.target as HTMLFormElement;
     if (form.id === 'room-form') {
@@ -596,6 +607,9 @@ function applyLayout() {
   const live=!!room&&room.phase!=='lobby', shell=document.querySelector('.shell')!;
   shell.classList.toggle('mobile-panel-open',mobileLayout.matches&&(rulesOpen||chatOpen));shell.classList.toggle('live',live);shell.classList.toggle('shelf-hidden',!shelfOpen);shell.classList.toggle('rules-hidden',!rulesOpen);shell.classList.toggle('chat-hidden',!chatOpen);shell.classList.toggle('first-person',camera==='first');shell.classList.toggle('show-hand-list',handListOpen);
   shell.classList.toggle('at-table',!!room);
+  shell.classList.toggle('in-game',room?.phase==='playing'&&(!room.raid||room.raid.phase==='offer'));
+  shell.setAttribute('data-playing',room?.rules.game||'');
+  shell.classList.toggle('my-turn',!!room&&room.players[room.turn]?.id===id&&!room.spectating);
   const rail=document.querySelector('.right-rail')!;
   const talk=document.querySelector('#talk-toggle')!;
   talk.textContent=(chatOpen?'▾':'▸')+' Table talk';
@@ -604,7 +618,7 @@ function applyLayout() {
     if(callPanel.parentElement===rail)rail.before(callPanel);
   }else if(callPanel.parentElement!==rail)rail.prepend(callPanel);
   const stage=document.querySelector('.stage')!,panel=document.querySelector('#play-panel')!;
-  if(live&&!mobileLayout.matches&&room?.rules.game!=='pool'){if(panel.parentElement!==stage)stage.append(panel);}else if(panel.parentElement===stage)stage.parentElement!.insertBefore(panel,stage.nextSibling);
+  if(live&&!mobileLayout.matches&&room?.rules.game!=='pool'&&room?.phase!=='playing'){if(panel.parentElement!==stage)stage.append(panel);}else if(panel.parentElement===stage)stage.parentElement!.insertBefore(panel,stage.nextSibling);
   const toggle=document.querySelector('#rules-toggle')!;toggle.textContent=(rulesOpen?'▾':'▸')+' House rules';toggle.setAttribute('aria-expanded',String(rulesOpen));
   document.querySelector('#rules-panel')!.setAttribute('aria-hidden',String(!rulesOpen));
 }
