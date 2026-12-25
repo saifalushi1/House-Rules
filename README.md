@@ -148,11 +148,11 @@ The previous official YouTube embed can be explicitly selected with `MUSIC_PROVI
 | Wordle | 1–8 players; same secret word, six private guesses each, duplicate-aware clues, scored solves and 1–10 words per match. |
 | Jackaroo | Exactly four players; opposite-seat partnerships, private 4–4–5 card deals, four marbles each, captures, swaps, split sevens, safe lanes and partner assistance on a shared polygon board. |
 | Werewolf / Mafia | 4–8 players; hidden roles, night/day phases, seer/doctor abilities, discussion, voting and faction victory. |
-| Blackjack | 1–8 players; automatic dealer, hit/stand/double, play chips, Perfect Pairs and 21+3 side bets. |
+| Blackjack | 1–8 players; animated dealer, one opening wager, hit, stand, double and split. |
 | Darts | 1–8 players; 301/501, optional double-out, timed two-stage dotted aiming and configurable trajectory speed. |
 | Shai Pong | 2, 4, 6 or 8 players; fixed teams, six/ten cups, two-stage dotted aiming, balls back and redemption. |
 | Poker | 2–8 players, no-limit Texas Hold’em with rotating dealer/blinds, four betting rounds, all-ins, side pots, split pots and automatic showdown. Play chips. |
-| Bluff / Bullshit | 2–8 players; deal the whole deck; claim A–K in sequence, play 1–4 hidden cards, timed challenges, liar or caller takes the pile, first empty hand wins after the challenge window. |
+| Bullshit | 2–8 players; deal the whole deck; claim A–K in sequence, play 1–4 hidden cards, timed challenges, liar or caller takes the pile, first empty hand wins after the challenge window. |
 | Tarneeb | Exactly four players, alternating partnerships, 7–13 auction, trump selection, optional follow-suit enforcement, trick winner, hand scoring, and target team score. |
 | Card sandbox | 1–8 players in free mode or exactly one in Solitaire; private hands and shared piles, or a one-player Klondike Solitaire layout with stock, waste, tableau runs and suit foundations. |
 | Charades | 2, 4, 6 or 8 players in pairs; 19 categories with 100 prompts each, custom prompts, chosen lobby teammates, a full guessing timer for each member, combined pair scores, spoken-answer awards, skipping and a final recap. Use an existing group call when apart. |
@@ -204,7 +204,7 @@ The house variant uses werewolves, villagers and optional seer/doctor. Wolves kn
 
 ### Blackjack
 
-Blackjack uses the same starting-chip setting and chip models as Hold’em. Each player locks a main wager plus optional Perfect Pairs and 21+3 stakes, or sits out. Everyone plays against the automatic dealer. The dealer’s hole card is absent from client views until dealer play or settlement. Naturals pay 3:2, normal wins 1:1 and ties push. Double is available on the initial two cards with sufficient chips and draws exactly one card. The dealer stands on 17 by default; hitting soft 17 is configurable. This first house preset has **no split or insurance**. Perfect Pairs pays mixed 5:1, same color 12:1 and same suit 25:1. 21+3 pays flush 5:1, straight 10:1, trips 30:1, straight flush 40:1 and suited trips 100:1. Winning stakes are returned as well. Side bets settle on the opening two cards plus the dealer upcard. A betting timeout sits out; a decision timeout stands. The highest chip balance wins after the configured hands. Ending early or returning to the lobby refunds unsettled main wagers and unresolved side stakes; already settled side bets remain settled. Play chips only.
+Each player places one opening wager or sits out. The animated house dealer slides out the cards in two passes and reveals the hole card during dealer play. Hit or stand, double a two-card hand for one final card, or split one matching-rank pair into two separately scored hands by matching the opening stake. Split aces get one card each. A split 21 pays as an ordinary win. Naturals pay 3:2, wins pay 1:1 and ties return the stake. The dealer stands on 17 by default, with an option to hit soft 17. A betting timeout sits out and a decision timeout stands. Ending early returns every unsettled stake. The highest chip balance after the configured hands wins. Play chips only.
 
 ### Darts
 
@@ -295,13 +295,13 @@ The host can edit rules before a game or return everyone to the lobby to change 
 - Boards: starting cash, Home bonus, round limit, rent multiplier, rest-stop jackpot.
 - Custom: written house contract and JSON rule import/export.
 
-In Bluff, Tarneeb, free card sandbox and Poker, peeking reveals up to three held cards (two in Poker). With catching enabled, the victim first gets one second to slap; cards remain private until that window ends, then a fresh four-second reveal begins. A successful slap cancels the reveal and blocks the peeker for eight accepted card plays, or eight completed Poker hands. Tarneeb partners cannot peek at each other; folded Poker hands and Solitaire cannot be peeked at. The server announces the chosen funny penalty; the group carries it out. Text house rules are group agreements, not executable scripts. You can change your own camera during play.
+In Bullshit, Tarneeb, free card sandbox and Poker, peeking reveals up to three held cards (two in Poker). With catching enabled, the victim first gets one second to slap; cards remain private until that window ends, then a fresh four-second reveal begins. A successful slap cancels the reveal and blocks the peeker for eight accepted card plays, or eight completed Poker hands. Tarneeb partners cannot peek at each other; folded Poker hands and Solitaire cannot be peeked at. The server announces the chosen funny penalty; the group carries it out. Text house rules are group agreements, not executable scripts. You can change your own camera during play.
 
 ### Using chaos controls
 
 The [Rules section](#rules) is the complete current reference, including all twelve rules, per-game effects, hidden combinations and exact Chaos Die profiles. All chaos toggles default off. Enable compatible rules in **House rules → Chaos**, then apply the draft or start the game. Die-selected effects may run even when their individual toggle is off; unavailable game/player-count combinations remain excluded.
 
-**Round boundaries:** full turn cycles in Bluff, free card sandbox, darts, Shai Pong and board games; completed tricks in Tarneeb; each teammate’s full timed turn in Charades; each drawing in Scribble; each question in Trivia; each hand in Poker/Blackjack; and encounter rounds in D&D. Werewolf uses phase boundaries for its supported rules. Trivia waits until the master selects a category before rolling its first Chaos Die modifier. Trivia round-end Cyclone also queues when a question resolves. Resource and seat exchanges wait for safe boundaries, with casino exchanges restricted to settled hands and Pong rack swaps excluded during redemption.
+**Round boundaries:** full turn cycles in Bullshit, free card sandbox, darts, Shai Pong and board games; completed tricks in Tarneeb; each teammate’s full timed turn in Charades; each drawing in Scribble; each question in Trivia; each hand in Poker/Blackjack; and encounter rounds in D&D. Werewolf uses phase boundaries for its supported rules. Trivia waits until the master selects a category before rolling its first Chaos Die modifier. Trivia round-end Cyclone also queues when a question resolves. Resource and seat exchanges wait for safe boundaries, with casino exchanges restricted to settled hands and Pong rack swaps excluded during redemption.
 
 Time Warp preserves chat, connection status and the current host. Private snapshots and future questions remain on the server. A successful rewind consumes the snapshot; automatic timer actions or a newer gameplay action invalidate older snapshots. A disconnected voter cancels voting. Eligible match-ending actions can be rewound from the results screen, subject to each game’s restrictions. Restarting clears votes, flip usage, dares and timers.
 
@@ -352,7 +352,7 @@ Open **House rules → Chaos** before starting, enable compatible rules, adjust 
 | Poker | Double or Nothing | Preserve the mode’s turn, wager, scoring or team structure. |
 | Scribble | None | All effects have direct adapters. |
 | D&D tabletop | Seat Roulette | Preserve the mode’s turn, wager, scoring or team structure. |
-| Bluff | Robin Hood | Preserve the mode’s turn, wager, scoring or team structure. |
+| Bullshit | Robin Hood | Preserve the mode’s turn, wager, scoring or team structure. |
 | Tarneeb | None | All effects have direct adapters. |
 | Card sandbox · free sandbox | Robin Hood | Preserve the mode’s turn, wager, scoring or team structure. |
 | Charades | None | All effects have direct adapters. |
@@ -419,7 +419,7 @@ Marble ownership, fixed entrances and partners remain unchanged by hand swaps. A
 | Hot Potato | Forfeit an active main bet; during betting, refund any locked wager and sit out. |
 | Seat Roulette | Shuffle physical seats and future turn order. Wait until between hands. Current play stays active. |
 | Cyclone | Rotate actual chip stacks between settled hands; pots and live wagers stay intact. |
-| Double or Nothing | Double or erase positive net hand profit after ordinary wagers and side bets settle; the original stakes remain accounted for. |
+| Double or Nothing | Double or erase positive net hand profit after all hands settle; the original stakes remain accounted for. |
 | Chaos Die | Roll only applicable faces for this game and player count. See the game-specific face list below. |
 | Table Flip | A lowest actual scorer rolls a d6 and ends the whole game with no winner. In Werewolf, any living player may flip; solo Solitaire may also quit by flipping. |
 | Blackout | For ten seconds, conceal other unlit players’ actions, effects, sounds and public results; own controls and live turn/phase information remain usable. The fixed spotlight stays visible. |
@@ -621,7 +621,7 @@ Marble ownership, fixed entrances and partners remain unchanged by hand swaps. A
 </details>
 
 <details>
-<summary><strong>Bluff</strong></summary>
+<summary><strong>Bullshit</strong></summary>
 
 | Rule | Direct effect |
 | --- | --- |
@@ -929,7 +929,7 @@ Marble ownership, fixed entrances and partners remain unchanged by hand swaps. A
 - **Table Flip:** a lowest actual scorer (most cards in a shedding game, greatest darts remainder, fewest cups sunk, lowest score/cash/XP otherwise) rolls a d6 and ends the game **without a winner**. Any living Werewolf player may flip. Unsettled Poker/Blackjack stakes are refunded. Solo Solitaire can deliberately quit this way.
 - **Time Warp:** a majority vote within thirty seconds restores the last eligible gameplay action and shifts paused clocks. Poker stays within the same betting street; new streets, runouts and settlement invalidate undo. It is hidden in Blackjack and Werewolf. Revealed information cannot be forgotten.
 - **Shield die face:** blocks chaos penalties, chance coin gambles, Robin Hood and dare penalties for that modifier round; ordinary gameplay rules and losses still apply.
-- **Fixed-size games:** no random extra cards are created in Tarneeb, Hold’em, Blackjack or Solitaire. Double card pickups apply only to Bluff/free sandbox and are capped to prevent uncontrolled deck growth. Final party and cash-game winners are recalculated from chaos-adjusted actual standings.
+- **Fixed-size games:** no random extra cards are created in Tarneeb, Hold’em, Blackjack or Solitaire. Double card pickups apply only to Bullshit/free sandbox and are capped to prevent uncontrolled deck growth. Final party and cash-game winners are recalculated from chaos-adjusted actual standings.
 
 Validated with the production client/server build and **451 automated tests**, including all preset/rule compatibility combinations, supported die profiles, real resource transfers, exact checkout, redemption, fixed deck integrity, role privacy, wagering escrow and final-hand penalties. Restart the server and refresh clients to load the new rule policy together. Existing in-memory rooms disappear when their server stops.
 
@@ -970,7 +970,7 @@ Choose **Pool → Game rules → Variation** before starting. These are playable
 
 | Variation | Players | Objective and turn rules |
 | --- | --- | --- |
-| 8-ball | 1 for practice, or 2 opponents | Table stays open after the break. A legal called pot assigns solids (1–7) or stripes (9–15); the opponent receives the other group. Clear your group, then pocket the 8 in the selected pocket. An early, fouled or incorrectly called 8 loses the rack. An 8 on the break is re-spotted. Uncalled group balls stay down but end the turn. Disable called pockets for a casual pot-any-pocket preset. |
+| 8-ball (default) | 1 for practice, or 2 opponents | Start with 15 numbered balls and one white cue ball. The black 8 starts in the center of the triangle, with one solid and one stripe in the rear corners. Table stays open after the break. A legal called pot assigns solids (1–7) or stripes (9–15), and the opponent receives the other group. Clear your group, then pocket the 8 in the selected pocket. An early, fouled or incorrectly called 8 loses the rack. An 8 on the break is re-spotted. Uncalled group balls stay down but end the turn. Disable called pockets for a casual pot-any-pocket preset. |
 | 9-ball | 1–8 individual players | Hit the lowest numbered ball first, then legally pocket the 9 to win—even with a combination. A fouled 9 is re-spotted. Legal object-ball pots retain the shot; misses pass it. Solo play is practice. |
 | Cutthroat | Exactly 3 players | Lobby seats own fixed groups 1–5, 6–10 and 11–15. Hit opponents’ balls first and pocket them while protecting your five. Players with no surviving balls are skipped; the last surviving group wins. Optional foul restoration re-spots one pocketed ball per opposing group and can revive an eliminated player. |
 
@@ -1126,7 +1126,7 @@ Restart the server and refresh all browsers after this update: the aiming protoc
 | Game | Players | What you can play |
 | --- | --- | --- |
 | Werewolf / Mafia | 4–8 | Secret roles, timed nights, day discussion and voting. |
-| Blackjack | 1–8 | House dealer, chip bets, hit/stand/double and two optional side bets. |
+| Blackjack | 1–8 | Animated house dealer, one opening wager, hit, stand, double and split. |
 | Darts | 1–8 | 301/501, three darts per turn, optional double-out and timed aiming. |
 | Shai Pong | 2, 4, 6, 8 | Team shots, six/ten cups, balls back and two-shot redemption. |
 
@@ -1134,7 +1134,7 @@ Choose a preset from **Games**, edit **Game rules** in the lobby, then start. Al
 
 **Werewolf / Mafia:** the house variant uses werewolves, villagers and optional seer/doctor. Wolves know their pack; the seer privately checks whether a player is a wolf; the doctor protects one person each night. Doctor repeat saves and elimination-role reveals are configurable. Night always runs its full timer; public messages never identify who acted. Discuss during the day, then vote once or abstain. A tied plurality eliminates nobody. The village wins when no wolves remain; wolves win at parity. Eliminated players observe and cannot chat or vote. All roles are revealed when the game ends, including an early ending. Public chat is locked at night. External group voice follows the same silence rules on trust; the app does not record or moderate voice. Werewolves must be fewer than half the group.
 
-**Blackjack:** uses the same starting-chip setting and chip models as Hold’em. Each player locks a main wager plus optional Perfect Pairs and 21+3 stakes, or sits out. Everyone plays against the automatic dealer. The dealer’s hole card is absent from client views until dealer play or settlement. Naturals pay 3:2, normal wins 1:1 and ties push. Double is available on the initial two cards with sufficient chips and draws exactly one card. The dealer stands on 17 by default; hitting soft 17 is configurable. This first house preset has **no split or insurance**. Perfect Pairs pays mixed 5:1, same color 12:1 and same suit 25:1. 21+3 pays flush 5:1, straight 10:1, trips 30:1, straight flush 40:1 and suited trips 100:1. Winning stakes are returned as well. Side bets settle on the opening two cards plus the dealer upcard. A betting timeout sits out; a decision timeout stands. The highest chip balance wins after the configured hands. Ending early or returning to the lobby refunds unsettled main wagers and unresolved side stakes; already settled side bets remain settled. Play chips only.
+**Blackjack:** Each player places one opening wager or sits out. The animated house dealer slides out the cards in two passes and reveals the hole card during dealer play. Hit or stand, double a two-card hand for one final card, or split one matching-rank pair into two separately scored hands by matching the opening stake. Split aces get one card each. A split 21 pays as an ordinary win. Naturals pay 3:2, wins pay 1:1 and ties return the stake. The dealer stands on 17 by default, with an option to hit soft 17. A betting timeout sits out and a decision timeout stands. Ending early returns every unsettled stake. The highest chip balance after the configured hands wins. Play chips only.
 
 **Darts:** select 301 or 501 and optional double-out. Watch the animated dotted trajectory in the 3D scene. Click the floating button beside the active character to lock the fast vertical sweep, then click again to lock the horizontal sweep and throw. There is no separate target grid or power slider. The server validates the two timed locks and scores the actual landing point: singles, doubles, triples and 25/50 bulls. Overshooting zero, leaving one on double-out, or checking out without a double restores the whole turn’s starting score. Three throws per turn; timeouts miss. Exact zero wins. At the round limit the lowest remainder wins, with ties shared; zero disables that limit.
 
@@ -1152,7 +1152,7 @@ The header’s **Info** button has **Games** and **Modifiers & custom rules** ta
 
 **Winner Takes It:** accepted challenges move fighters into a polygon boxing ring and place all other players ringside. Each of three beats has a three-second preparation countdown, a ten-second secret decision window and a 2.4-second reveal animation. Jab, hook and block have distinct poses. The server rejects early/duplicate moves; stakes change after the final reveal. Underlying party timers resume with the paused time restored. A disconnect forfeits the bout.
 
-**Seat Roulette** now updates future turn order along with physical seats. It preserves player/team identities, one drawing per player per Scribble round, and consecutive teammate turns in Charades. **Hot Potato** always explodes on its owner and forfeits their opportunity: Bluff/free sandbox skip a turn; Tarneeb auto-plays a random legal card (or automatically passes a bid/selects trump); Poker folds even when checking is free; Charades ends the turn, Scribble closes the drawing, Trivia excludes the owner for that question or ends their answering turn, and board games finish their turn automatically. The old expiry-outcome setting is retained only for importing older rules and no longer changes this behavior. Shield-round protection still applies.
+**Seat Roulette** now updates future turn order along with physical seats. It preserves player/team identities, one drawing per player per Scribble round, and consecutive teammate turns in Charades. **Hot Potato** always explodes on its owner and forfeits their opportunity: Bullshit/free sandbox skip a turn; Tarneeb auto-plays a random legal card (or automatically passes a bid/selects trump); Poker folds even when checking is free; Charades ends the turn, Scribble closes the drawing, Trivia excludes the owner for that question or ends their answering turn, and board games finish their turn automatically. The old expiry-outcome setting is retained only for importing older rules and no longer changes this behavior. Shield-round protection still applies.
 
 ### Version 0.12: team turns, shared peeking and rooftop antics
 
@@ -1172,7 +1172,7 @@ For voice play, the drawer selects a player under **Spoken correct guess** and c
 
 #### Shared peeking and the d6 Table Flip
 
-Enable **Allow card peeking** and **Catch a peeker** for Bluff, Tarneeb, free card sandbox or Poker. All use the same lean, one-second victim-only slap event, delayed four-second reveal, and eight-play/hand cooldown after a successful catch. The slap animation briefly pulls first-person cameras back so both characters are visible. Tarneeb partners remain protected. Time Warp votes and challenge offers cannot start during a victim’s reaction window. Disabling catching permits an immediate four-second peek; disabling peeking prevents the feature entirely.
+Enable **Allow card peeking** and **Catch a peeker** for Bullshit, Tarneeb, free card sandbox or Poker. All use the same lean, one-second victim-only slap event, delayed four-second reveal, and eight-play/hand cooldown after a successful catch. The slap animation briefly pulls first-person cameras back so both characters are visible. Tarneeb partners remain protected. Time Warp votes and challenge offers cannot start during a victim’s reaction window. Disabling catching permits an immediate four-second peek; disabling peeking prevents the feature entirely.
 
 **Table Flip** now rolls an actual six-sided die, flips the table and immediately ends the entire match with **no winner**, for every result. Final score/order totals are left as they were; outstanding gameplay, guesses, prompt timers, votes and duels cannot resume the match. The eligible lowest scorer uses it once per match at a clear table boundary; Poker permits it between hands. Restart resets it. The previous score/order-scramble selector is retained only for old imported recipes and has no effect on this rule.
 
@@ -1200,7 +1200,7 @@ Select **Card sandbox → Game rules → Card table layout → Klondike Solitair
 
 Enable **House rules → Chaos → Winner Takes It**. Challenge another player using the table control. The recipient can accept or refuse within 15 seconds. Accepted duels run three simultaneous-choice beats: jab beats hook, hook beats block, block beats jab. Each beat lasts eight seconds and choices remain private until both players submit or the timer expires. Missed input loses to a submitted move. Tied duels transfer nothing; a participant who disconnects forfeits an accepted duel. Existing prompt/question timers pause and resume with the remaining time.
 
-The game chooses the stake dynamically: card hands in Bluff/Tarneeb/free card sandbox, chips between Poker hands, cash in the board games, gold in the RPG, or points in party games. Winning a hand wager **exchanges the two hands** so the winner gets the opponent's hand while preserving the number of players and the deck; it does not leave a Tarneeb seat empty or accidentally give a Bluff opponent an empty-hand win. Tarneeb partners cannot challenge each other. Charades wagers transfer personal points; cross-pair transfers update combined pair totals, while transfers within a pair leave its total unchanged. Other point wagers transfer the loser's positive scoring total, cash/gold wagers transfer their available positive balance, and a draw leaves ownership unchanged. Solitaire is single-player and has no opponent to challenge.
+The game chooses the stake dynamically: card hands in Bullshit/Tarneeb/free card sandbox, chips between Poker hands, cash in the board games, gold in the RPG, or points in party games. Winning a hand wager **exchanges the two hands** so the winner gets the opponent's hand while preserving the number of players and the deck; it does not leave a Tarneeb seat empty or accidentally give a Bullshit opponent an empty-hand win. Tarneeb partners cannot challenge each other. Charades wagers transfer personal points; cross-pair transfers update combined pair totals, while transfers within a pair leave its total unchanged. Other point wagers transfer the loser's positive scoring total, cash/gold wagers transfer their available positive balance, and a draw leaves ownership unchanged. Solitaire is single-player and has no opponent to challenge.
 
 Duels show avatar impacts, hand/coin transfer feedback and corresponding sounds. Only participants choose moves; all players watch. Offers and challenges are cleared on restart, early end or return to the lobby.
 
@@ -1240,7 +1240,7 @@ Charades accepts 2, 4, 6 or 8 players. The lobby supports chosen teammates or au
 
 Before starting, select one of ten categories under House rules → Game rules. Each category has 100 prompts (50 distinct scenes and 50 specific scenario twists), for a total of 1,000. Categories cover animals, jobs, sports, everyday life, food, travel, fantasy, objects, emotions, and celebrations. Custom prompts may override the category collection. The whole-match timer defaults to five minutes and can be set from 30 seconds to 20 minutes; the prompt timer is bounded by the match deadline. Skipping cannot extend the whole match. The recap lists your correct guesses and each pair's correct-answer total and points, including when the host ends early.
 
-In Bluff with catching enabled, peeking begins with a one-second reaction window. No target cards are sent to the peeker during that window. If the target does not slap, the server starts a fresh four-second reveal window. A slap cancels the reveal and retains the eight-play cooldown. During a slap involving your seat, first-person view briefly pulls back to show both characters and the impact, then returns to your seat. Other card games retain their four-second peek rules.
+In Bullshit with catching enabled, peeking begins with a one-second reaction window. No target cards are sent to the peeker during that window. If the target does not slap, the server starts a fresh four-second reveal window. A slap cancels the reveal and retains the eight-play cooldown. During a slap involving your seat, first-person view briefly pulls back to show both characters and the impact, then returns to your seat. Other card games retain their four-second peek rules.
 
 ### Version 0.6.1: speakeasy furniture clearance
 
@@ -1254,21 +1254,21 @@ Forest animals now stay at four fixed patches and repeat grazing or flower-sniff
 
 ### Version 0.5: Tarneeb table and three environments
 
-Tarneeb hands group by suit (spades, hearts, diamonds, clubs), with 2 through K then A in each suit. Partner seats cannot peek at each other: both the UI and authoritative server enforce this. All card games now limit a peek to four seconds; Bluff retains its one-second slap opportunity.
+Tarneeb hands group by suit (spades, hearts, diamonds, clubs), with 2 through K then A in each suit. Partner seats cannot peek at each other: both the UI and authoritative server enforce this. All card games now limit a peek to four seconds; Bullshit retains its one-second slap opportunity.
 
 Played Tarneeb cards show larger rank/suit faces at the center and a readable player/card summary. Each completed four-card trick pauses play briefly, then moves to the winning team's side pile. The scoreboard shows partner names, hands/tricks won out of 13, and cumulative match points. The last trick remains listed for reference. A new deal clears trick piles and counts while preserving match points.
 
 In lobby House rules → The basics → Game background, choose Big garage, Forest clearing, or Speakeasy, then Apply house rules. The shared setting is locked during games and included in exported rules. Garage scenery includes a tool wall, workbench, refrigerator, tool chest and tires. The forest includes trees, rocks and four low-poly animals with grazing and flower-sniffing loops. The speakeasy includes a bar, bottles, stools, lamps, chandelier and seven NPCs with drinking and laughing loops. Environments are generated in code without external model downloads.
 
-Bluff always shows the Play button. It stays disabled throughout the call window and unlocks for the next player after the window closes, once cards are selected. Calling bluff still preserves the next seat.
+Bullshit always shows the Play button. It stays disabled throughout the call window and unlocks for the next player after the window closes, once cards are selected. Calling bluff still preserves the next seat.
 
-### Version 0.4: Bluff reactions
+### Version 0.4: Bullshit reactions
 
-Bluff hands sort A (1) through K (13), then by suit. Calling bluff preserves the already-selected next seat in either outcome. The reveal banner names the accused, the result and the pile recipient. The caller throws cards toward the accused, then the pile flies into the recipient's hand; inputs briefly pause for this animation.
+Bullshit hands sort A (1) through K (13), then by suit. Calling bluff preserves the already-selected next seat in either outcome. The reveal banner names the accused, the result and the pile recipient. The caller throws cards toward the accused, then the pile flies into the recipient's hand; inputs briefly pause for this animation.
 
 When peeking is enabled, the character leans toward the target. With catching enabled, only that target receives a one-second Slap the peeker event. A successful slap stops the peek immediately, plays the cartoon slap, and blocks the peeker for eight subsequent card plays (completed hands in Poker). The server validates the target, deadline and cooldown. Failed/late reactions do not apply a cooldown. Restart clears it. Peeks otherwise last four seconds.
 
-First-person hands sit closer to the player, with smaller cards and rows for large Bluff hands, leaving the center pile visible. Selected cards glow with a minimal lift; hand-list selection stays inside its card footprint so adjacent cards remain accessible.
+First-person hands sit closer to the player, with smaller cards and rows for large Bullshit hands, leaving the center pile visible. Selected cards glow with a minimal lift; hand-list selection stays inside its card footprint so adjacent cards remain accessible.
 
 ### Version 0.3: play at the table
 
@@ -1278,7 +1278,7 @@ Starting a game closes the Games shelf and House rules. Header Games and House r
 
 My seat shows your private cards face up in 3D. Click cards to select them, then click the green PLAY area; click the blue DRAW DECK in Card sandbox to draw. Hand list offers accessible card buttons. Board tiles open a property inspector and dice can be clicked to roll. Card games have no decorative dice or yellow box; only Card sandbox shows its draw deck.
 
-Tarneeb shows the ace-versus-trump challenge countdown. The ace holder can choose Skip challenge / continue to accept the pending trump immediately. This is the optional boxing house rule; Tarneeb does not use Bluff's call-a-bluff mechanic. The host can configure its response time in House rules.
+Tarneeb shows the ace-versus-trump challenge countdown. The ace holder can choose Skip challenge / continue to accept the pending trump immediately. This is the optional boxing house rule; Tarneeb does not use Bullshit's call-a-bluff mechanic. The host can configure its response time in House rules.
 
 ### Version 0.2: the table comes alive
 

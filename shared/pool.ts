@@ -5,13 +5,26 @@ export interface PoolResult{balls:PoolBall[];potted:{n:number;pocket:number}[];f
 export interface PoolState{variant:PoolVariant;phase:'aim'|'rolling'|'rackEnd';balls:PoolBall[];serial:number;ends:number;rack:number;break:boolean;groups:Record<string,'solids'|'stripes'>;wins:Record<string,number>;fouls:Record<string,number>;ballInHand:boolean;last:string;shot?:{at:number;duration:number;frames:PoolFrame[]};pending?:PoolResult&{player:string;called:number;wasBreak:boolean};rackWinner?:string;voteAt?:number}
 export const POOL_R=.06;
 export const poolPockets=[[-2,-1],[0,-1],[2,-1],[-2,1],[0,1],[2,1]] as const;
-export const poolColors=['#f7f1db','#e7bd35','#3975bf','#d55342','#8754a4','#e49636','#479169','#8b3c3c','#242c2c'];
+export const poolColors=['#ffffff','#e7bd35','#3975bf','#d55342','#8754a4','#e49636','#479169','#8b3c3c','#16191c'];
 export function poolGroup(n:number){return n<8?'solids':'stripes';}
 export function cutGroup(index:number){return Array.from({length:5},(_,i)=>index*5+i+1);}
+function eightBallOrder(){
+ const available=Array.from({length:15},(_,i)=>i+1).filter(n=>n!==8);
+ for(let i=available.length-1;i>0;i--){
+  const j=Math.floor(Math.random()*(i+1));
+  [available[i],available[j]]=[available[j],available[i]];
+ }
+ const solid=available.splice(available.findIndex(n=>n<8),1)[0];
+ const stripe=available.splice(available.findIndex(n=>n>8),1)[0];
+ const [left,right]=Math.random()<.5?[solid,stripe]:[stripe,solid];
+ available.splice(4,0,8);
+ available.splice(10,0,left);
+ return [...available,right];
+}
 export function poolRack(variant:PoolVariant):PoolBall[]{const balls:PoolBall[]=[{n:0,x:-1.15,y:0,down:false}],spots:{x:number;y:number}[]=[];
  if(variant==='nine'){for(let row=0;row<5;row++){const count=[1,2,3,2,1][row];for(let c=0;c<count;c++)spots.push({x:.55+row*Math.sqrt(3)*POOL_R*1.015,y:(c-(count-1)/2)*POOL_R*2.03});}}
  else for(let row=0;row<5;row++)for(let c=0;c<=row;c++)spots.push({x:.55+row*Math.sqrt(3)*POOL_R*1.015,y:(c-row/2)*POOL_R*2.03});
- const order=variant==='nine'?[1,2,3,4,9,5,6,7,8]:[1,9,2,10,8,3,11,4,12,5,6,13,7,14,15];spots.forEach((p,i)=>balls.push({n:order[i],...p,down:false}));return balls;
+ const order=variant==='nine'?[1,2,3,4,9,5,6,7,8]:variant==='eight'?eightBallOrder():[1,9,2,10,8,3,11,4,12,5,6,13,7,14,15];spots.forEach((p,i)=>balls.push({n:order[i],...p,down:false}));return balls;
 }
 /** Deterministic fixed-step, equal-mass rolling discs. No client-supplied outcomes. */
 export function simulatePool(input:PoolBall[],angle:number,power:number){const balls=input.map(b=>({...b,vx:0,vy:0})),cue=balls.find(b=>b.n===0)!;cue.vx=Math.cos(angle)*(1+power*5);cue.vy=Math.sin(angle)*(1+power*5);const frames:PoolFrame[]=[],potted:{n:number;pocket:number}[]=[];let first:number|null=null,rail=false,step=0;const dt=1/180;

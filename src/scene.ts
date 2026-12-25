@@ -28,7 +28,7 @@ export class GameScene {
   slapShot?:{until:number;actor:string;target:string};
   poolFX:PoolVisuals;
   spectatorFX:SpectatorVisuals;aimFX:AimVisuals;onAim?:(action:import('../shared/types').Action)=>void;jackFX:JackVisuals;clubFX:ClubVisuals;boxingFX:BoxingVisuals;partyFX:PartyVisuals;rooftopShotUntil=0;pokerFX:PokerVisuals;expansionFX:ExpansionVisuals;chaosFX:ChaosVisuals; chaosShotUntil=0;
-  seatAngle(index:number){const id=this.room?.players[index]?.id,seat=id?this.room?.chaos?.seats.indexOf(id):undefined;return (seat!==undefined&&seat>=0?seat:index)*Math.PI*2/(this.room?.players.length||4);}
+  seatAngle(index:number){const id=this.room?.players[index]?.id,seat=id?this.room?.chaos?.seats.indexOf(id):undefined;const slot=seat!==undefined&&seat>=0?seat:index;const count=this.room?.players.length||4;if(this.game==='blackjack')return count===1?0:(slot/(count-1)-.5)*4.24;return slot*Math.PI*2/count;}
   private motion=new TableMotion(this);
   actorKey = ''; pieceKey = ''; shake = 0; moving = new Set<string>();
   constructor(private el: HTMLElement) {
@@ -167,7 +167,7 @@ export class GameScene {
     }
   }
   animate=()=>{
-    requestAnimationFrame(this.animate);const now=performance.now();this.environment.animate(now);this.poolFX.frame();this.spectatorFX.frame();this.chaosFX.update();for(const t of [...this.tweens]){if(now<t.start)continue;const progress=Math.min(1,(now-t.start)/t.duration);t.step(progress);if(progress===1){this.tweens.splice(this.tweens.indexOf(t),1);t.done?.();}}
+    requestAnimationFrame(this.animate);const now=performance.now();this.environment.animate(now);this.clubFX.frame();this.poolFX.frame();this.spectatorFX.frame();this.chaosFX.update();for(const t of [...this.tweens]){if(now<t.start)continue;const progress=Math.min(1,(now-t.start)/t.duration);t.step(progress);if(progress===1){this.tweens.splice(this.tweens.indexOf(t),1);t.done?.();}}
     const boxing=!!this.room?.raid&&this.room.raid.phase!=='offer';
     const boardView=!boxing&&this.mode!=='first'&&this.room?.phase==='playing'&&['life','property'].includes(this.game);
     const angle=this.seatAngle(this.self);
@@ -204,6 +204,7 @@ export class GameScene {
       const distance=Math.max(9.85,6.2/Math.max(.25,this.camera.aspect));
       target=this.closeBoard?new THREE.Vector3(0,distance,1.35):new THREE.Vector3(.35,distance+1.5,5.7);
     }
+    else if(this.game==='blackjack'&&this.mode!=='first'){target=new THREE.Vector3(3.8,5.8,7.6);look.set(0,1,-.55);}
     else if(this.room?.phase==='playing'&&this.mode!=='first'&&!this.board&&this.game!=='pool'&&this.camera.aspect>1.15){
       target=new THREE.Vector3(5.16,6.45,6.8);look.set(0,.75,0);
     }
