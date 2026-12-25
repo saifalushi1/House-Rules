@@ -1,3 +1,4 @@
+import {TableMotion} from './table-motion';
 import {PoolVisuals} from './pool-visuals';
 import {puzzleTable} from './puzzle-table';
 import {SpectatorVisuals} from './spectator-visuals';
@@ -28,6 +29,7 @@ export class GameScene {
   poolFX:PoolVisuals;
   spectatorFX:SpectatorVisuals;aimFX:AimVisuals;onAim?:(action:import('../shared/types').Action)=>void;jackFX:JackVisuals;clubFX:ClubVisuals;boxingFX:BoxingVisuals;partyFX:PartyVisuals;rooftopShotUntil=0;pokerFX:PokerVisuals;expansionFX:ExpansionVisuals;chaosFX:ChaosVisuals; chaosShotUntil=0;
   seatAngle(index:number){const id=this.room?.players[index]?.id,seat=id?this.room?.chaos?.seats.indexOf(id):undefined;return (seat!==undefined&&seat>=0?seat:index)*Math.PI*2/(this.room?.players.length||4);}
+  private motion=new TableMotion(this);
   actorKey = ''; pieceKey = ''; shake = 0; moving = new Set<string>();
   constructor(private el: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -60,7 +62,9 @@ export class GameScene {
   avatar(id:string,color:string,angle:number) {
     const g=new THREE.Group();g.userData={id,angle,baseAngle:angle};g.position.set(Math.sin(angle)*this.radius,-.38,Math.cos(angle)*this.radius);g.rotation.y=angle;
     g.add(this.mesh(new THREE.BoxGeometry(.68,.11,.6),0x654d38,0,.64,.03));for(const x of [-.24,.24])g.add(this.mesh(new THREE.BoxGeometry(.09,.6,.09),0x4d3c2b,x,.3,.18));g.add(this.mesh(new THREE.BoxGeometry(.67,.65,.1),0x795b3d,0,1.02,.32));
-    g.userData.chairParts=[...g.children];g.add(this.mesh(new THREE.CylinderGeometry(.3,.4,.65,5),color,0,1.08,0));const head=this.mesh(new THREE.DodecahedronGeometry(.27),0xd5b294,0,1.64,0),hat=this.mesh(new THREE.CylinderGeometry(.27,.27,.16,5),0x383d37,0,1.86,0);g.add(head,hat);for(const x of [-.075,.075])g.add(this.mesh(new THREE.BoxGeometry(.038,.035,.035),0x283c30,x,1.68,-.24));
+    g.userData.chairParts=[...g.children];g.add(this.mesh(new THREE.CylinderGeometry(.3,.4,.65,5),color,0,1.08,0));const head=this.mesh(new THREE.DodecahedronGeometry(.27),0xd5b294,0,1.64,0),hat=this.mesh(new THREE.CylinderGeometry(.27,.27,.16,5),0x383d37,0,1.86,0);const face=new THREE.Group();face.position.y=1.64;g.userData.face=face;g.add(face);
+    head.position.y=0;hat.position.y=.22;face.add(head,hat);
+    for(const x of [-.075,.075])face.add(this.mesh(new THREE.BoxGeometry(.038,.035,.035),0x283c30,x,.04,-.24));
     const arms:THREE.Group[]=[];
     for(const x of [-.25,.25]){const arm=new THREE.Group();arm.position.set(x*1.5,1.35,-.1);arm.add(this.mesh(new THREE.BoxGeometry(.19,.47,.19),color,0,-.24,0));arm.add(this.mesh(new THREE.BoxGeometry(.2,.18,.2),0xd5b294,0,-.47,0));arm.rotation.x=.5;g.add(arm);arms.push(arm);g.add(this.mesh(new THREE.BoxGeometry(.2,.53,.2),0x384046,x,.47,-.12));g.add(this.mesh(new THREE.BoxGeometry(.22,.17,.33),0x272e2c,x,.17,-.17));}
     const ring=this.mesh(new THREE.TorusGeometry(.56,.026,4,24),0xe7b770,0,.15,0);ring.rotation.x=Math.PI/2;g.add(ring);g.userData.arms=arms;g.userData.ring=ring;this.actorMap.set(id,g);this.actors.add(g);
@@ -78,7 +82,7 @@ export class GameScene {
     const key=this.board?game+JSON.stringify(room?.tiles||[]):game+JSON.stringify([room?.phase,room?.trickCollectUntil,room?.tricks,room?.trick,room?.lastTrick,room?.pileCount,room?.deckCount,room?.players.map(p=>p.handCount),room?.chaos?.seats,room?.puzzle,room?.deep?.mode,room?.rules.deepMode]);
     if(key!==this.pieceKey){this.pieceKey=key;this.clear(this.pieces);
       if(game==='pool'){}else if(this.board){this.pieces.add(this.mesh(new THREE.BoxGeometry(3.86,.035,3.86),0xd9cfa9,0,.97,0));for(let i=0;i<24;i++){const[x,z]=this.tilePosition(i),tile=room?.tiles[i];const color=tile?.owner?room?.players.find(p=>p.id===tile.owner)?.color||'#879c7c':['#a4b894','#e2bf8c','#a6c3cb','#d0b6c5'][Math.floor(i/6)];const space=this.mesh(new THREE.BoxGeometry(.52,.032,.52),color,x,1,z);space.userData.tile=i;this.pieces.add(space);const label=this.label(tile?.name||`Space ${i+1}`,tile?.type==='property'?'$'+tile.price:String(i+1));label.userData.tile=i;label.position.set(x,1.025,z);label.rotation.z=-Math.floor(i/6)*Math.PI/2;this.pieces.add(label);}
-        const center=this.label(game==='property'?'BLOCK PARTY':'LIFE PATHS','YOUR NEXT MOVE', '#47634d',2.2,1.8);center.position.set(0,1.025,0);this.pieces.add(center);
+        const center=this.label(game==='property'?'BLOCK PARTY':'LIFE PATHS','', '#47634d',2.2,1.8);center.position.set(0,1.025,-.37);this.pieces.add(center);
       } else if(game==='sudoku'||game==='wordle'){this.pieces.add(puzzleTable(game,room?.puzzle));} else if(game==='deepPicks'){
         const showPuffer=(room?.deep?.mode??room?.rules.deepMode)==='puffer';
         const token=this.mesh(new THREE.IcosahedronGeometry(.27,0),showPuffer?0xe6a65f:0x4eabba,0,1.4,0);
@@ -87,8 +91,8 @@ export class GameScene {
           for(const x of [-.1,.1])token.add(this.mesh(new THREE.SphereGeometry(.044,8,6),0x262a25,x,.05,.232));
           for(let i=0;i<8;i++){const angle=i*Math.PI/4;const spine=this.mesh(new THREE.ConeGeometry(.06,.13,5),0xc98250,Math.sin(angle)*.25,0,Math.cos(angle)*.25);spine.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),new THREE.Vector3(Math.sin(angle),0,Math.cos(angle)));token.add(spine);}
         }
-        this.pieces.add(token);
-      } else if(game==='charades'||game==='trivia'){this.pieces.add(this.mesh(new THREE.CylinderGeometry(.6,.65,.08,8),0xd5b269,0,.99,0));this.pieces.add(this.mesh(new THREE.DodecahedronGeometry(.17),0xf0d18e,0,1.32,0));}
+        token.userData.gem=!showPuffer;this.pieces.add(token);
+      } else if(game==='charades'||game==='trivia')this.motion.centerpiece();
       else {if(game==='cards'&&(room?.deckCount||!room)){const deck=this.mesh(new THREE.BoxGeometry(.35,.075,.5),0x527c89,-.75,1.02,-.3);deck.userData.action='draw';const deckLabel=this.label('DRAW','DECK','#eff0dc',.32,.47);deckLabel.position.y=.04;deck.add(deckLabel);this.pieces.add(deck);}
         if(room?.phase==='playing'){const playPad=this.mesh(new THREE.CylinderGeometry(.38,.38,.01,24),0x294e3e,0,.95,-.7);playPad.userData.action='play';const text=this.label('PLAY','SELECTED','#c4d0b8',.52,.45);text.position.y=.008;playPad.add(text);this.pieces.add(playPad);}const publicCards=game==='cards'?(room?.pile.slice(-4).map(card=>({card,player:''}))||[]):room?.trick.length?room.trick:room&&room.trickCollectUntil>Date.now()?room.lastTrick||[]:[];publicCards.forEach((entry,i)=>{const c=this.card();c.position.set((i%2-.5)*.68,1.13,Math.floor(i/2)*.64-.64);c.rotation.order='YXZ';c.rotation.set(.4,this.seatAngle(this.self),0);c.scale.setScalar(1.6);c.userData.centerTrick=game==='tarneeb';const rank=entry.card.rank===1?'A':entry.card.rank===13?'K':entry.card.rank===12?'Q':entry.card.rank===11?'J':String(entry.card.rank);const face=this.handFace(rank,entry.card.suit);face.position.y=.012;c.add(face);this.pieces.add(c);});
         if(game==='tarneeb'&&room){for(let team=0;team<2;team++){const pending=room.trickCollectUntil>Date.now()&&room.lastTrickTeam===team;for(let i=0;i<Math.min(13,room.tricks[team]-(pending?1:0));i++){const c=this.card();c.position.set(team===0?-1.42:1.42,1.02+i*.018,-.28);c.rotation.y=team===0?-.16:.16;this.pieces.add(c);}const label=this.label('TEAM '+(team+1),room.tricks[team]+' WON','#e6d3a6',.6,.5);label.position.set(team===0?-1.42:1.42,1.03,.38);this.pieces.add(label);}}
@@ -98,7 +102,7 @@ export class GameScene {
     }
     if(this.board){room?.players.forEach((p,i)=>{let token=this.tokenMap.get(p.id);if(!token){token=this.mesh(new THREE.ConeGeometry(.105,.27,5),p.color);const[x,z]=this.tilePosition(p.position);token.position.set(x+(i%3)*.08-.08,1.19,z);token.userData.logical=p.position;const ring=this.mesh(new THREE.TorusGeometry(.2,.024,4,20),0xe7b770,0,-.11,0);ring.rotation.x=Math.PI/2;token.add(ring);token.userData.ring=ring;this.tokens.add(token);this.tokenMap.set(p.id,token);}else if(token.userData.logical!==p.position){const old=token.userData.logical as number;token.userData.logical=p.position;const event=room.events.at(-1);const steps=event?.kind==='roll'&&event.actor===p.id?Number(event.data.steps):(p.position-old+24)%24;if(event?.kind==='chaosWarp'){const from=token.position.clone(),[x,z]=this.tilePosition(p.position);this.tween(1800,t=>{token!.position.lerpVectors(from,new THREE.Vector3(x+(i%3)*.08-.08,1.19,z),t);token!.position.y+=Math.sin(t*Math.PI)*.3;});}else this.moveToken(token,old,steps,i,event?.kind==='roll'?1000:0);}token.userData.ring.visible=p.id===room.players[this.self]?.id||room.players[room.turn]?.id===p.id;});}
     const diceCount=['property','life'].includes(game)?(game==='property'?2:1):0;
-    if(this.dice.children.length!==diceCount||previous?.rules.game!==game||previous?.gameInstance!==room?.gameInstance){this.clear(this.dice);for(let i=0;i<diceCount;i++){const die=this.makeDie();die.userData.action='roll';die.position.set(.3+i*.55,1.19,-.25);this.orientDie(die,room?.rollDice[i]||1);this.dice.add(die);}}
+    if(this.dice.children.length!==diceCount||previous?.rules.game!==game||previous?.gameInstance!==room?.gameInstance){this.clear(this.dice);for(let i=0;i<diceCount;i++){const die=this.makeDie();die.userData.action='roll';die.position.set((i-(diceCount-1)/2)*.55,1.19,.18);this.orientDie(die,room?.rollDice[i]||1);this.dice.add(die);}}
     this.expansionFX.update(room);this.pokerFX.update(room);this.clubFX.update(room);this.jackFX.update(room);this.tokens.visible=!(game==='pool'||room?.rules.game==='jackaroo'||room?.rules.game==='rpg'||room?.solitaire);
     this.updateOwnHand();
     if(previous?.duel&&!room?.duel){for(const g of this.actorMap.values()){const a=g.userData.baseAngle;g.position.set(Math.sin(a)*this.radius,-.38,Math.cos(a)*this.radius);g.rotation.set(0,a,0);g.userData.arms.forEach((arm:THREE.Group)=>arm.rotation.set(.5,0,0));}}
@@ -115,7 +119,7 @@ export class GameScene {
     const canvas=document.createElement('canvas');canvas.width=256;canvas.height=384;const ctx=canvas.getContext('2d')!;ctx.fillStyle='#f1e8cf';ctx.fillRect(0,0,256,384);ctx.fillStyle=suit==='♥'||suit==='♦'?'#a34e3b':'#304937';ctx.textAlign='left';ctx.font='bold 58px sans-serif';ctx.fillText(rank,14,62,82);ctx.font='60px sans-serif';ctx.fillText(suit,14,120);ctx.textAlign='center';ctx.font='110px sans-serif';ctx.fillText(suit,128,257);const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;const face=new THREE.Mesh(new THREE.PlaneGeometry(.29,.42),new THREE.MeshBasicMaterial({map}));face.rotation.x=-Math.PI/2;return face;
   }
   pick(event:PointerEvent):{card?:string;action?:string;tile?:number;rpgTile?:{x:number;y:number};rpgPawn?:string;poolPoint?:{x:number;y:number};jackMarble?:string}|undefined{
-    if(this.room?.phase!=='playing')return;
+    if(this.room?.phase!=='playing'||this.room.raid)return;
     const rect=this.renderer.domElement.getBoundingClientRect();const mouse=new THREE.Vector2((event.clientX-rect.left)/rect.width*2-1,-(event.clientY-rect.top)/rect.height*2+1);this.raycaster.setFromCamera(mouse,this.camera);
     const hit=this.raycaster.intersectObjects([this.ownHand,this.pieces,this.dice,this.actors,this.expansionFX.group,this.jackFX.group,this.poolFX.group],true).find(h=>{let p:THREE.Object3D|null=h.object;while(p){if(!p.visible)return false;p=p.parent;}return true;});
     if(!hit)return;if(this.game==='pool'&&this.poolFX.group.children.includes(hit.object))return{poolPoint:{x:hit.point.x,y:hit.point.z}};let object:THREE.Object3D|null=hit.object;while(object){if(object.userData.jackMarble)return{jackMarble:object.userData.jackMarble};if(object.userData.rpgTile)return {rpgTile:object.userData.rpgTile};if(object.userData.rpgPawn)return {rpgPawn:object.userData.rpgPawn};if(object.userData.card)return{card:object.userData.card};if(object.userData.action)return{action:object.userData.action};if(object.userData.tile!==undefined)return{tile:object.userData.tile};object=object.parent;}
@@ -137,6 +141,7 @@ export class GameScene {
   }
   star(actor?:string){const seat=this.actorMap.get(actor||'');if(!seat)return;const vertices:number[]=[];for(let i=0;i<10;i++){const a=i*Math.PI/5+Math.PI/2,b=(i+1)*Math.PI/5+Math.PI/2,r=i%2?.16:.36,next=(i+1)%2?.16:.36;vertices.push(0,0,0,Math.cos(a)*r,Math.sin(a)*r,0,Math.cos(b)*next,Math.sin(b)*next,0);}const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));geometry.computeVertexNormals();const star=this.mesh(geometry,0xffd05e);const start=seat.position.clone().add(new THREE.Vector3(0,2.1,0));this.fx.add(star);this.tween(1200,t=>{star.position.copy(start);star.position.y+=t*.7;star.scale.setScalar(Math.sin(t*Math.PI));star.quaternion.copy(this.camera.quaternion);star.rotateZ(t*.6);},()=>this.remove(star));this.burst(start,0xffd05e);}
   play(e:GameEvent){
+    this.motion.react(e);
     if(e.kind.startsWith('spectator')){this.spectatorFX.play(e);return;}
     if(e.kind.startsWith('jackaroo')){this.jackFX.play(e);return;}
     if(['wolf','bj','dart','pong'].some(prefix=>e.kind.startsWith(prefix))){this.clubFX.play(e);return;}
@@ -148,7 +153,7 @@ export class GameScene {
     if(e.kind==='puzzleCorrect'){this.star(e.actor);this.tween(450,t=>{this.pieces.position.y=Math.sin(t*Math.PI)*.12;});return;}if(e.kind==='puzzleMiss'||e.kind==='puzzleTimeout'){this.shake=.15;return;}
     if(e.kind==='triviaCorrect')this.star(e.actor);
     else if(e.kind==='deal')this.deal();
-    else if(e.kind==='roll'){const values=e.data.dice as number[];this.dice.children.forEach((die,i)=>{const final=values?.[i]||1;const orientations:Record<number,[number,number,number]>={1:[0,0,0],2:[-Math.PI/2,0,0],3:[0,0,Math.PI/2],4:[0,0,-Math.PI/2],5:[Math.PI/2,0,0],6:[Math.PI,0,0]};const rotation=orientations[final];this.tween(950,t=>{die.position.set(.3+i*.55+Math.sin(t*13+i)*.35*(1-t),1.19+Math.abs(Math.sin(t*Math.PI*3))*.7*(1-t),-.25+Math.cos(t*11+i)*.25*(1-t));die.rotation.set(rotation[0]+(1-t)*Math.PI*8,rotation[1]+(1-t)*Math.PI*6,rotation[2]+(1-t)*Math.PI*10);});});}
+    else if(e.kind==='roll'){const values=e.data.dice as number[];this.dice.children.forEach((die,i)=>{const final=values?.[i]||1;const orientations:Record<number,[number,number,number]>={1:[0,0,0],2:[-Math.PI/2,0,0],3:[0,0,Math.PI/2],4:[0,0,-Math.PI/2],5:[Math.PI/2,0,0],6:[Math.PI,0,0]};const rotation=orientations[final];this.tween(950,t=>{die.position.set((i-(this.dice.children.length-1)/2)*.55+Math.sin(t*13+i)*.35*(1-t),1.19+Math.abs(Math.sin(t*Math.PI*3))*.7*(1-t),.18+Math.cos(t*11+i)*.25*(1-t));die.rotation.set(rotation[0]+(1-t)*Math.PI*8,rotation[1]+(1-t)*Math.PI*6,rotation[2]+(1-t)*Math.PI*10);});});}
     else if(e.kind==='trick'){const cards=this.pieces.children.filter(c=>c.userData.centerTrick);cards.forEach((card,i)=>{const from=card.position.clone(),to=new THREE.Vector3(Number(e.data.team)===0?-1.42:1.42,1.06+i*.018,-.28);this.tween(750,t=>{card.position.lerpVectors(from,to,t);card.position.y+=Math.sin(t*Math.PI)*.3;card.scale.setScalar(1.6-.6*t);card.rotation.y=t*.2;},undefined,650);});}
     else if(e.kind==='challenge')this.throwCards(e.actor,String(e.data.player),String(e.data.loser),Number(e.data.count)||1);
     else if(e.kind==='slap')this.slap(e.actor,e.target);
@@ -156,18 +161,28 @@ export class GameScene {
     else if(e.kind==='draw'||e.kind==='collect')this.fly(e.actor,true,typeof e.data.count==='number'?e.data.count:e.kind==='collect'?4:1);
     else if(e.kind==='duelRound'){for(const [id,move] of [[e.actor,e.data.ace],[e.target,e.data.trump]]){const g=this.actorMap.get(String(id));if(!g)continue;const arms=g.userData.arms as THREE.Group[];this.tween(600,t=>{arms.forEach((arm,i)=>{arm.rotation.x=move==='block'?2.4:.5+Math.sin(t*Math.PI)*(i===0?1.6:.3);arm.rotation.z=move==='hook'?Math.sin(t*Math.PI)*1.2:0;});},()=>arms.forEach(arm=>arm.rotation.set(.5,0,0)));}this.shake=.07;this.burst(new THREE.Vector3(0,1.9,0),0xdd9979);}
     else if(['correct','win','duelEnd','buy','sell','tradeAccept','trick','lifeChoice'].includes(e.kind)){const actor=this.actorMap.get(e.actor||'');this.burst(actor?actor.position.clone().add(new THREE.Vector3(0,1.7,0)):new THREE.Vector3(0,1.3,0));}
-    else{const g=this.actorMap.get(e.actor||'');if(g){const arms=g.userData.arms as THREE.Group[];this.tween(400,t=>arms.forEach(arm=>arm.rotation.x=.5-Math.sin(t*Math.PI)*.35));}}
+    else if(['bidPass','pass','tradeReject','skip'].includes(e.kind)){
+      const g=this.actorMap.get(e.actor||'');
+      if(g)this.tween(500,t=>g.userData.arms[0].rotation.z=-Math.sin(t*Math.PI)*.84);
+    }
   }
   animate=()=>{
     requestAnimationFrame(this.animate);const now=performance.now();this.environment.animate(now);this.poolFX.frame();this.spectatorFX.frame();this.chaosFX.update();for(const t of [...this.tweens]){if(now<t.start)continue;const progress=Math.min(1,(now-t.start)/t.duration);t.step(progress);if(progress===1){this.tweens.splice(this.tweens.indexOf(t),1);t.done?.();}}
-    const pokerOffset=this.game==='poker'&&!!this.room&&this.room.phase!=='lobby',w=this.el.clientWidth,h=this.el.clientHeight;
-    if(pokerOffset){if(!this.camera.view?.enabled||this.camera.view.fullWidth!==w||this.camera.view.fullHeight!==h)this.camera.setViewOffset(w,h,0,h*.23,w,h);}else if(this.camera.view?.enabled)this.camera.clearViewOffset();
+    const boxing=!!this.room?.raid&&this.room.raid.phase!=='offer';
+    const pokerOffset=!boxing&&this.game==='poker'&&!!this.room&&this.room.phase!=='lobby',w=this.el.clientWidth,h=this.el.clientHeight;
+    const boardView=!boxing&&this.mode!=='first'&&this.room?.phase==='playing'&&['life','property'].includes(this.game);
+    const puzzleView=!boxing&&this.mode!=='first'&&this.room?.phase==='playing'&&['sudoku','wordle','blackjack'].includes(this.game);
+    if(boardView||puzzleView){
+      const overlay=this.el.parentElement?.querySelector<HTMLElement>('#play-panel');
+      const shift=overlay?(boardView?Math.min(.12,Math.max(.055,(overlay.offsetHeight-65)/(2*h))):.15):0;
+      if(this.camera.view?.offsetY!==h*shift||this.camera.view.fullWidth!==w||this.camera.view.fullHeight!==h||!this.camera.view.enabled)this.camera.setViewOffset(w,h,0,h*shift,w,h);
+    }else if(pokerOffset){if(!this.camera.view?.enabled||this.camera.view.offsetY!==h*.23||this.camera.view.fullWidth!==w||this.camera.view.fullHeight!==h)this.camera.setViewOffset(w,h,0,h*.23,w,h);}else if(this.camera.view?.enabled)this.camera.clearViewOffset();
     const angle=this.seatAngle(this.self);
     for(const card of this.pieces.children)if(card.userData.seat!==undefined)card.visible=!(this.mode==='first'&&card.userData.seat===this.self);
     this.ownHand.visible=now>=this.chaosShotUntil&&!(this.slapShot&&now<this.slapShot.until)&&this.mode==='first'&&this.room?.phase==='playing'&&!this.room.duel&&this.room.busyUntil<=Date.now();
     for(const object of this.ownHand.children){const c=object as THREE.Mesh<THREE.BoxGeometry,THREE.MeshStandardMaterial>,selected=this.selectedCards.has(c.userData.card),hovered=c.userData.card===this.hoveredCard;c.position.y=THREE.MathUtils.lerp(c.position.y,c.userData.baseY+(selected?.012:hovered?.006:0),.2);c.material.emissive.setHex(selected?0x60431c:hovered?0x263d29:0x000000);}
 
-    for(const [i,g] of [...this.actorMap.values()].entries()){g.visible=!(this.mode==='first'&&!(['darts','beerpong'].includes(this.game)&&this.room?.phase==='playing')&&now>=this.chaosShotUntil&&i===this.self&&!(this.slapShot&&now<this.slapShot.until));const inBout=!!this.room?.duel&&[this.room.duel.acePlayer,this.room.duel.trumpPlayer].includes(g.userData.id);g.userData.chairParts?.forEach((part:THREE.Object3D)=>part.visible=!inBout&&!this.moving.has(g.userData.id));if(this.room?.duel&&[this.room.duel.acePlayer,this.room.duel.trumpPlayer].includes(g.userData.id)){const side=g.userData.id===this.room.duel.acePlayer?-1:1;g.position.set(side*.75,.9+Math.sin(now*.006)*.035,0);g.rotation.y=side<0?-Math.PI/2:Math.PI/2;}else if(['charades','scribble'].includes(this.game)&&this.room?.phase==='playing'&&this.room.turn===i){const arms=g.userData.arms as THREE.Group[];arms[0].rotation.x=.7+Math.sin(now*.002)*.4;arms[1].rotation.z=Math.sin(now*.002)*.3;}}
+    for(const [i,g] of [...this.actorMap.values()].entries()){g.visible=!(this.mode==='first'&&!(['darts','beerpong'].includes(this.game)&&this.room?.phase==='playing')&&now>=this.chaosShotUntil&&i===this.self&&!(this.slapShot&&now<this.slapShot.until));const inBout=!!this.room?.duel&&[this.room.duel.acePlayer,this.room.duel.trumpPlayer].includes(g.userData.id);g.userData.chairParts?.forEach((part:THREE.Object3D)=>part.visible=!inBout&&!this.moving.has(g.userData.id));if(this.room?.duel&&[this.room.duel.acePlayer,this.room.duel.trumpPlayer].includes(g.userData.id)){const side=g.userData.id===this.room.duel.acePlayer?-1:1;g.position.set(side*.75,.9+Math.sin(now*.006)*.035,0);g.rotation.y=side<0?-Math.PI/2:Math.PI/2;}}
     for(const [playerId,g] of this.actorMap){const p=this.room?.players.find(p=>p.id===playerId);if(this.moving.has(playerId)||this.room?.duel)continue;let a=g.userData.baseAngle;const victim=this.actorMap.get(p?.peekTarget||'');const leaning=['jackaroo','bluff','tarneeb','cards','poker'].includes(this.game)&&!!p&&p.peekingUntil>Date.now()&&!!victim;const base=new THREE.Vector3(Math.sin(a)*this.radius,-.38,Math.cos(a)*this.radius);
       if(this.room?.phase==='playing'&&this.game==='darts'){const active=this.room.players[this.room.turn]?.id,others=(this.room.chaos?.seats||this.room.players.map(p=>p.id)).filter(id=>id!==active).map(id=>this.room!.players.find(p=>p.id===id)!),index=others.findIndex(p=>p.id===playerId);a=playerId===active?0:(index+1)*Math.PI*2/this.room.players.length;base.set(Math.sin(a)*this.radius,-.38,Math.cos(a)*this.radius);}
       if(this.room?.phase==='playing'&&this.game==='beerpong'&&this.room.pong){const p=this.room.pong,team=p.teams.findIndex(t=>t.includes(playerId)),active=this.room.players[this.room.turn]?.id,members=p.teams[team]||[],index=members.filter(id=>id!==active).indexOf(playerId);a=team===0?0:Math.PI;const x=playerId===active?0:team===p.team?(index%2?-1:1)*(Math.floor(index/2)+1)*.9:(members.indexOf(playerId)-(members.length-1)/2)*.9;base.set(x,-.38,team===0?this.radius:-this.radius);}
@@ -181,17 +196,25 @@ export class GameScene {
       const remaining=Math.max(0,(this.room!.deep!.ends-Date.now())/1000);
       puffer.scale.setScalar(1+(1-Math.min(1,remaining/5))*.32);
     }
+    this.motion.frame(now);
     this.boxingFX.update();
     let target:THREE.Vector3,look=new THREE.Vector3(0,this.mode==='first'?1:0,0);
-    if(this.room?.raid&&this.room.raid.phase!=='offer'){target=new THREE.Vector3(7.8,6.8,10);look.set(0,.5,0);}
+    if(boxing){
+      const z=Math.max(5.55,4.72/this.camera.aspect)-this.boxingFX.zoom;
+      target=new THREE.Vector3(.22,2.1,z);look.set(0,.97-z*.052,0);
+    }
     else if(now<this.rooftopShotUntil){target=new THREE.Vector3(12,12,16);look.set(0,-.8,0);}
     else if(this.mode==='first'&&now<this.chaosShotUntil){target=new THREE.Vector3(6.7,7.4,8.8);look.set(0,1,0);}
     else if(this.slapShot&&now<this.slapShot.until){const a=this.actorMap.get(this.slapShot.actor),b=this.actorMap.get(this.slapShot.target),mid=a&&b?a.position.clone().add(b.position).multiplyScalar(.5):new THREE.Vector3();target=new THREE.Vector3(mid.x+6.7,7.4,mid.z+8.8);look.copy(mid).y=.4;}
     else if(this.room?.duel){target=this.mode==='first'?new THREE.Vector3(this.self===this.room.players.findIndex(p=>p.id===this.room!.duel!.acePlayer)?-.8:.8,2.3,1.2):new THREE.Vector3(0,4.5,6);look.set(0,1.8,0);}
+    else if(boardView){
+      const distance=Math.max(9.85,6.2/Math.max(.25,this.camera.aspect));
+      target=this.closeBoard?new THREE.Vector3(0,distance,1.35):new THREE.Vector3(.35,distance+1.5,5.7);
+    }
     else if(this.game==='pool'){const distance=Math.max(4.2,7/Math.max(.5,this.camera.aspect));target=this.mode==='first'?new THREE.Vector3(0,1+distance*.85,distance*.65):new THREE.Vector3(0,1+distance,distance*.25);look.set(0,1,0);}
     else if(this.game==='jackaroo'){target=this.mode==='first'?new THREE.Vector3(Math.sin(angle)*7.6,7.2,Math.cos(angle)*7.6):new THREE.Vector3(0,11.8,3.5);look.set(this.mode==='first'?Math.sin(angle)*1.5:0,1,this.mode==='first'?Math.cos(angle)*1.5:1.35);}
     else if(['darts','beerpong'].includes(this.game)&&this.room?.phase==='playing'&&this.mode==='first'){const shooter=this.actorMap.get(this.room.players[this.room.turn]?.id),base=shooter?.position.clone()||new THREE.Vector3(0,0,3),end=this.game==='darts'?new THREE.Vector3(0,1.5,-.6):new THREE.Vector3(0,1.3,this.room.pong?.team===0?-1.15:1.15),away=base.clone().sub(end).setY(0).normalize(),side=new THREE.Vector3(away.z,0,-away.x);target=base.clone().add(away.multiplyScalar(3)).add(side.multiplyScalar(1.4));target.y=3.4;look.copy(base).lerp(end,.65);look.y=1.2;}
     else target=this.mode==='first'?new THREE.Vector3(Math.sin(angle)*(this.radius+.15),this.board?2.65:1.72,Math.cos(angle)*(this.radius+.15)):this.board?(this.closeBoard&&!this.moving.size?new THREE.Vector3(0,this.game==='rpg'?12.7:7,this.game==='rpg'?6:1.2):new THREE.Vector3(.5,8.4,5.7)):new THREE.Vector3(6.7,7.4,8.8);
-    if(this.board && this.mode!=='first'&&!this.room?.duel)look.y=.9;if(this.game==='rpg'&&this.mode!=='first')look.z=1.5;for(const token of this.tokenMap.values())if(token.userData.ring)token.userData.ring.scale.setScalar(1+Math.sin(now*.004)*.13);this.camera.position.lerp(target,this.slapShot&&now<this.slapShot.until?.3:.06);if(this.shake>.002){this.camera.position.x+=Math.sin(now*.13)*this.shake;this.shake*=.91;}this.camera.lookAt(look);this.camera.updateMatrixWorld();this.aimFX.frame();this.renderer.render(this.scene,this.camera);
+    if(!boxing && this.board && this.mode!=='first'&&!this.room?.duel)look.y=.9;if(!boxing&&this.game==='rpg'&&this.mode!=='first')look.z=1.5;for(const token of this.tokenMap.values())if(token.userData.ring)token.userData.ring.scale.setScalar(1+Math.sin(now*.004)*.13);this.camera.position.lerp(target,boxing?.24:boardView?.16:this.slapShot&&now<this.slapShot.until?.3:.06);if(this.shake>.002){this.camera.position.x+=Math.sin(now*.13)*this.shake;this.shake*=.91;}this.camera.lookAt(look);this.camera.updateMatrixWorld();this.aimFX.frame();this.renderer.render(this.scene,this.camera);
   };
 }

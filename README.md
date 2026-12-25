@@ -2,6 +2,18 @@
 
 Your table. Your rules. A browser-based game night for friends.
 
+## Table calls
+
+Seated players can use **Mic**, **Cam** or **Listen** from the lobby through the game. Devices start off. Listen joins without capturing audio or video. Turn off either device to release it, or choose **Leave** in the call controls to stay at the table without receiving or sending media. Expand **Table talk** for chat. On phones, use **Chat** in the header.
+
+Calls use direct WebRTC connections between participating players. Only join with people you trust, as peers may learn your network address. Spectators cannot join. Disconnecting, switching to spectator or entering Werewolf quiet play ends the call for the affected player. Join again when ready.
+
+Use localhost or an HTTPS invitation for device access. A plain HTTP Wi-Fi address usually blocks capture. Like Cue Us In, the server uses Cloudflare STUN. For networks requiring a relay, set TURN_URLS (comma-separated), TURN_USERNAME and TURN_CREDENTIAL in the host's .env and restart. Use dedicated, limited relay credentials because participating browsers receive them. Each extra participant adds another media connection per player. Switch to voice only on slower connections.
+
+### Boxing at the table
+
+In the lobby, enable **Winner Takes It** under Chaos. During a clear turn, open Chaos and challenge a seated opponent. Both players see the stakes before the recipient accepts. The table pauses for three rounds. Choose **Jab** to beat Hook, **Hook** to beat Block, or **Block** to beat Jab. Only the two fighters get move cards. The room sees the moves together at the reveal. A tied match leaves the stakes alone.
+
 ## Contents
 
 1. [About House Rules](#about-house-rules) — what the game-night website does.
@@ -31,11 +43,16 @@ Requires **Node.js 22.12 or newer**. Run commands from the project folder.
 
 ### Windows launcher
 
-Double-click **Start House Rules.cmd**. It uses the installed Node.js runtime (or the bundled Codex runtime), installs missing dependencies, builds if necessary and starts the server. Keep its terminal open while playing; press **Ctrl+C** to stop.
+Both Windows launchers install missing dependencies, build from source every time and open a public Cloudflare Quick Tunnel once the game is listening. Install [cloudflared](https://developers.cloudflare.com/tunnel/downloads/) on PATH first.
+
+- **Start House Rules.cmd** starts the game and tunnel.
+- **Start House Rules + Music.cmd** also starts the private music stack and waits for its health check before launching the game. If the engine is offline, the launcher requests Docker Desktop startup and waits up to two minutes.
+
+Keep the terminal open. Ctrl+C stops the game and tunnel. Docker services stay running until stopped separately. For local play only, run `powershell -ExecutionPolicy Bypass -File .\Start-House-Rules.ps1 -Mode Local`.
 
 ### Build a shareable Windows copy
 
-Double-click **Build House Rules.cmd** to create a ZIP under `releases/`. Send the ZIP to another Windows host. They extract it, install Node.js 22.12 or newer if needed, and double-click **Start House Rules.cmd** inside. The archive includes the built game and its runtime dependency. It excludes local environment settings, music service data, and Git history.
+Use `powershell -ExecutionPolicy Bypass -File .\Build-House-Rules.ps1` when you want to send a copy of the game to someone who will host it on their own computer. It builds the game and creates a ZIP under `releases/`. The recipient extracts it, installs Node.js 22.12 or newer if needed, and runs **Start House Rules.cmd** inside. The ZIP includes the compiled game and its runtime dependency. Friends joining your session only need the browser invite link.
 
 ### Terminal setup
 
@@ -57,15 +74,15 @@ The server prints your local network address, such as `http://10.0.0.99:3000`. F
 
 ### Different homes
 
-Use a private VPN connection such as [Tailscale machine sharing](https://tailscale.com/docs/features/sharing), or a WebSocket-capable HTTPS tunnel to local port 3000. A room code by itself does not make your computer reachable across the internet. With a private network, share the host computer's private-network IP and port 3000; follow the provider's access setup. This project has no built-in hosting account, tunnel, or matchmaking service.
+On Windows, double-click **Start House Rules.cmd** to start a [Cloudflare Quick Tunnel](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) after the game server is ready. Open the HTTPS address printed in the launcher before copying room invites, so the invites include the public address. The address is temporary and stops working when you close the tunnel.
 
-**Cloudflare Tunnel:** with House Rules running on port 3000 and `cloudflared` installed, open a second terminal and run:
+If you started the game manually on port 3000, run the tunnel in a second terminal:
 
 ```powershell
 cloudflared tunnel --url http://localhost:3000
 ```
 
-Share the public HTTPS URL printed by `cloudflared` with your friends. Open the game through that URL before copying room invites so they use the public address. Keep both the game server and tunnel terminals running while playing.
+You can also use a private VPN such as [Tailscale machine sharing](https://tailscale.com/docs/features/sharing). Follow the provider's access setup, then share the host computer's private-network IP and game port.
 
 Use it with trusted friends. Room codes are lightweight invite gates, not account authentication. No router or firewall changes have been made automatically. For an internet deployment, put the server behind HTTPS and authentication rather than exposing HTTP directly.
 
@@ -97,9 +114,9 @@ Music uses a host-configured **Invidious or Piped** instance for search and audi
 **No existing instance? Private Windows launcher:**
 
 1. Install [Docker Desktop for Windows x86_64](https://docs.docker.com/desktop/setup/install/windows-install/), complete its WSL 2 setup if requested, then open Docker Desktop and accept its first-run agreement yourself. Wait for the Linux engine to be running. A Windows reboot may be required. Docker Desktop is free for personal use; Invidious recommends at least 20 GB disk space and 2 GB free RAM for its services, in addition to the game and Docker's system requirements.
-2. Double-click **Start Music Service.cmd**. On its first run, it generates private secrets, downloads a pinned set of official database bootstrap files, and starts the official Invidious, Companion and PostgreSQL containers. Its only published port is `127.0.0.1:3001`; the companion and database remain on the private container network.
-3. After Invidious responds to its health check, the launcher backs up an existing game `.env` into the ignored `.music` folder and sets `MUSIC_PROVIDER=invidious` and `MUSIC_API_URL=http://127.0.0.1:3001`. Other settings are retained. Restart House Rules when your current match is finished, refresh the browsers, and try searching for a song.
-4. Use **Stop Music Service.cmd** to stop only this music stack. Its database and secrets are retained. Starting it again does not require reconfiguring the game. The stack uses the dedicated Docker project `house-rules-music` and Docker volumes for data; `.music/` is excluded from Git.
+2. Double-click **Start House Rules + Music.cmd**. On its first run, it generates private secrets, downloads a pinned set of official database bootstrap files, and starts the official Invidious, Companion and PostgreSQL containers. Its only published port is `127.0.0.1:3001`; the companion and database remain on the private container network.
+3. After Invidious responds to its health check, the launcher backs up an existing game `.env` into the ignored `.music` folder and sets `MUSIC_PROVIDER=invidious` and `MUSIC_API_URL=http://127.0.0.1:3001`. Other settings are retained. The game starts automatically once the service is ready.
+4. Use `powershell -ExecutionPolicy Bypass -File .\scripts\Start-Music-Service.ps1 -Stop` to stop only this music stack. Its database and secrets are retained. Starting it again does not require reconfiguring the game. The stack uses the dedicated Docker project `house-rules-music` and Docker volumes for data; `.music/` is excluded from Git.
 
 The launcher checks prerequisites before changing files and does not install Docker, accept agreements, reboot Windows, or restart an active game. Validate prerequisites without starting anything with `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Start-Music-Service.ps1 -Check`. The service setup has been prepared and its missing-prerequisite path checked; a real container start requires Docker/WSL to be installed. Self-hosting still cannot guarantee that YouTube will serve every search or song. See the maintained [Invidious installation guide](https://docs.invidious.io/installation/) for service updates and troubleshooting.
 

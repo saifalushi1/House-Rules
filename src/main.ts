@@ -1,3 +1,6 @@
+import './boxing.css';
+import {ringside} from './boxing-ui';
+let chosenMove='',clockOffset=0;
 import {deepPlay,deepSettings,bindDeep,showDeepCorrection,showDeepRecapPage,showDeepPoints} from './deep-picks-ui';
 import './deep-picks.css';
 import {poolPlay,poolSettings,bindPool,mountPool,poolAimAt} from './pool-ui';
@@ -29,6 +32,8 @@ import type { GameEvent } from '../shared/types';
 import { validateRules, orderCards } from '../shared/rules';
 import './style.css';
 import './mobile-layout.css';
+import './table-call.css';
+import {tableCall} from './table-call';
 import { GameScene } from './scene';
 import { defaults, games, type Action, type Card, type Game, type Rules, type View } from '../shared/types';
 const esc = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
@@ -46,7 +51,7 @@ let seenEvent = 0, eventRoom = '', effectTimer: ReturnType<typeof setTimeout>;
 document.addEventListener('pointerdown', () => {void audio.unlock();music.enable();}, {capture:true});
 document.addEventListener('keydown', () => {void audio.unlock();music.enable();}, {capture:true});
 const app = document.querySelector<HTMLDivElement>('#app')!;
-app.innerHTML = `<div class="shell"><aside class="sidebar" id="sidebar"></aside><main><header id="header"></header><div class="workspace"><section class="table-area"><div id="intro"></div><div class="stage"><div class="stage-top" id="stage-top"></div><div id="scene" aria-label="Low polygon multiplayer game table"></div><div id="stage-bottom"></div><div id="effects-layer" aria-live="polite"></div></div><div id="play-panel"></div></section><aside class="right-rail"><button class="rail-close" data-action="closeRail" aria-label="Close chat and rules">Close ×</button><button id="rules-toggle" data-action="toggleRules"></button><section class="rules-panel" id="rules-panel"></section><section id="audience-panel"></section><div id="activity"></div></aside></div><footer><span>MADE FOR GAME NIGHT. BUILT FOR YOUR RULES.</span><span>SELF-HOSTED <i></i> VERSION 0.24.0</span></footer></main></div><div id="toast" role="status" aria-live="polite"></div><div id="modal-root"></div>`;
+app.innerHTML = `<div class="shell"><aside class="sidebar" id="sidebar"></aside><main><header id="header"></header><div class="workspace"><section class="table-area"><div id="intro"></div><div class="stage"><div class="stage-top" id="stage-top"></div><div id="scene" aria-label="Low polygon multiplayer game table"></div><div id="stage-bottom"></div><div id="bout"></div><div id="effects-layer" aria-live="polite"></div></div><div id="play-panel"></div></section><aside class="right-rail"><section id="table-call" aria-label="Table call" hidden></section><button class="rail-close" data-action="closeRail" aria-label="Close chat and rules">Close ×</button><button id="rules-toggle" data-action="toggleRules"></button><section class="rules-panel" id="rules-panel"></section><section id="audience-panel"></section><button id="talk-toggle" data-action="toggleChat">Table talk</button><div id="activity"></div></aside></div><footer><span>MADE FOR GAME NIGHT. BUILT FOR YOUR RULES.</span><span>SELF-HOSTED <i></i> VERSION 0.24.0</span></footer></main></div><div id="toast" role="status" aria-live="polite"></div><div id="modal-root"></div>`;
 try {
     scene = new GameScene(document.querySelector('#scene')!);scene.onAim=send;
 }
@@ -58,7 +63,17 @@ function send(a: Action) { if (!connected) {
     return;
 } socket.send(JSON.stringify(a)); }
 function toast(text: string) { const el = document.querySelector('#toast')!; el.textContent = text; el.classList.add('visible'); setTimeout(() => el.classList.remove('visible'), 4000); }
-function connect() { clearTimeout(reconnectTimer); socket = new WebSocket(`${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/ws`); socket.onopen = () => socket.send(JSON.stringify({ type: 'hello', token: sessionStorage.getItem('house-token') })); socket.onmessage = e => { const msg = JSON.parse(e.data); if (msg.type === 'session') {
+// Reserve the actual tool height when drawing controls wrap or change between turns.
+const playPanel=document.querySelector<HTMLElement>('#play-panel')!;
+new ResizeObserver(()=>{
+    const stage=document.querySelector<HTMLElement>('.stage')!;
+    stage.style.setProperty('--play-height',playPanel.offsetHeight+'px');
+}).observe(playPanel);
+const callPanel=document.querySelector<HTMLElement>('#table-call')!;
+const call=tableCall(callPanel,send,toast);
+function connect() { clearTimeout(reconnectTimer); socket = new WebSocket(`${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/ws`); socket.onopen = () => socket.send(JSON.stringify({ type: 'hello', token: sessionStorage.getItem('house-token') })); socket.onmessage = e => { const msg = JSON.parse(e.data); if(msg.type==='callRoster')return call.roster(msg.members,msg.iceServers);
+    if(msg.type==='callSignal')return call.signal(msg.from,msg.event,msg.data);
+    if (msg.type === 'session') {
     sessionStorage.setItem('house-token', msg.token);
     id = msg.id;
     connected = true;
@@ -70,12 +85,20 @@ function connect() { clearTimeout(reconnectTimer); socket = new WebSocket(`${loc
         const input = document.querySelector<HTMLInputElement>('#deep-answer');
         if (input) input.value = '';
     }
+    if(room?.gameInstance!==msg.room.gameInstance||room?.phase!==msg.room.phase){
+        clearTimeout(effectTimer);
+        document.querySelector('#effects-layer')!.replaceChildren();
+    }
     const previousPhase = room?.phase;
     const changed = JSON.stringify(room?.rules) !== JSON.stringify(msg.room.rules);
+    if(!msg.room.raid || room?.raid?.round!==msg.room.raid.round || room?.raid?.pausedAt!==msg.room.raid.pausedAt)chosenMove='';
+    clockOffset=(msg.room.serverNow??Date.now())-Date.now();
+    if(msg.room.raid)chaosOpen=false;
     room = msg.room;
+    call.update(room!,id);
     peek=room!.peek||[];
-    if(room!.phase === 'playing' && layoutInstance !== room!.gameInstance){ layoutInstance=room!.gameInstance;chaosOpen=false;shelfOpen=false;rulesOpen=false;handListOpen=false;selected.clear();peek=[];chatOpen=!mobileLayout.matches; }
-    if(room!.phase === 'lobby' && previousPhase !== 'lobby'){shelfOpen=true;rulesOpen=true;chatOpen=true;}
+    if(room!.phase === 'playing' && layoutInstance !== room!.gameInstance){ layoutInstance=room!.gameInstance;chaosOpen=false;shelfOpen=false;rulesOpen=false;handListOpen=false;selected.clear();peek=[];chatOpen=false; }
+    if(room!.phase === 'lobby' && previousPhase !== 'lobby'){shelfOpen=true;rulesOpen=true;chatOpen=false;}
 
     if (first || changed)
         draft = { ...room!.rules };
@@ -90,6 +113,7 @@ function connect() { clearTimeout(reconnectTimer); socket = new WebSocket(`${loc
     if (first)
         history.replaceState(null, '', `?room=${room!.code}`);
 } if (msg.type === 'left') {
+    call.clear();
     room = undefined; shelfOpen=true;rulesOpen=true;chatOpen=true;layoutInstance=-1;
     selected.clear();
     peek = [];
@@ -101,7 +125,7 @@ if (msg.type === 'deepCorrection'){showDeepCorrection(msg.correction,msg.serial,
     peek = msg.cards;
     renderPlay();
     setTimeout(() => { peek = []; renderPlay(); }, Math.max(0, msg.expires - Date.now()));
-} }; socket.onclose = () => { connected = false;music.update(room,id,false); renderHeader(); reconnectTimer = setTimeout(connect, 1800); }; socket.onerror = () => socket.close(); }
+} }; socket.onclose = () => { call.clear();connected = false;music.update(room,id,false); renderHeader(); reconnectTimer = setTimeout(connect, 1800); }; socket.onerror = () => socket.close(); }
 const button = (label: string, action: string, disabled = false, cls = '') => `<button class="${cls}" data-action="${action}" ${disabled ? 'disabled' : ''}>${label}</button>`;
 function render() {
     const focus = document.activeElement as HTMLInputElement | HTMLTextAreaElement | null;
@@ -150,9 +174,7 @@ function renderStage() {
       const mine = room.players[room.turn]?.id === id, busy = room.busyUntil > Date.now();
       document.querySelector('#stage-bottom')!.insertAdjacentHTML('beforeend', `<div class="board-table-controls"><span>Dice: ${room.rollDice.join(' + ') || '—'}</span>${button('⚄ Roll at table','roll',!mine||room.rolled||busy,'primary')}${button('Pass at table →','endTurn',!mine||!room.rolled||busy||!!room.pendingLife,'secondary')}</div>`);
     }
-    if(room?.duel && [room.duel.acePlayer,room.duel.trumpPlayer].includes(id)) {
-      document.querySelector('#stage-bottom')!.insertAdjacentHTML('beforeend', `<div class="table-duel-controls"><span>Beat ${room.duel.round} · <b data-countdown="${room.duel.ends}"></b></span>${['jab','hook','block'].map(move=>`<button data-boxing="${move}" class="secondary" ${room!.duel!.ready.includes(id)?'disabled':''}>${move[0].toUpperCase()+move.slice(1)}</button>`).join('')}</div>`);
-    }
+
 }
 const toggle = (key: keyof Rules, title: string, description: string) => `<label class="rule-toggle"><span><strong>${title}</strong><small>${description}</small></span><input type="checkbox" data-rule="${key}" ${draft[key] ? 'checked' : ''} ${locked() ? 'disabled' : ''}><span class="switch"></span></label>`;
 const slider = (key: keyof Rules, title: string, min: number, max: number, step = 1, suffix = '') => `<label class="rule-slider"><span>${title}<output>${esc(draft[key])}${suffix}</output></span><input type="range" data-rule="${key}" min="${min}" max="${max}" step="${step}" value="${draft[key]}" ${locked() ? 'disabled' : ''}></label>`;
@@ -187,6 +209,22 @@ function renderRules() {
 function cardHTML(c: Card, selectable = true) { return `<button class="playing-card ${c.suit === '♥' || c.suit === '♦' ? 'red' : ''} ${selected.has(c.id) ? 'selected' : ''}" ${selectable ? `data-card="${esc(c.id)}"` : 'disabled'} aria-label="${rank(c.rank)} ${c.suit}" aria-pressed="${selected.has(c.id)}"><span>${rank(c.rank)}<small>${c.suit}</small></span><b>${c.suit}</b><span class="card-foot">${rank(c.rank)}</span></button>`; }
 function renderPlay() {
     const el = document.querySelector('#play-panel')!;
+    const bout=document.querySelector<HTMLElement>('#bout')!;
+    const raid=room?.phase==='playing'?room.raid:undefined;
+    document.querySelector('.bout-offer')?.remove();
+    if(room && raid && raid.phase!=='offer'){
+        el.replaceChildren();
+        const key=JSON.stringify([raid.pausedAt,raid.round,raid.phase,raid.ready,raid.wins]);
+        if(bout.dataset.key!==key){
+            bout.dataset.key=key;
+            bout.innerHTML=ringside(room,id,chosenMove);
+        }
+        return;
+    }
+    if(bout.dataset.key){bout.replaceChildren();delete bout.dataset.key}
+    if(room && raid?.phase==='offer' && raid.to===id){
+        bout.insertAdjacentHTML('afterend','<section class="bout-offer" role="alert"><strong>Boxing challenge</strong>'+raidHtml(room,id)+'</section>');
+    }
     renderPeekQuickEvent();
     const g = games[draft.game];
     if (!room) {
@@ -195,7 +233,6 @@ function renderPlay() {
         return;
     }
     if(room.spectating){el.innerHTML=spectatorPanel(room,id)+puzzlePlay(room,id)+deepPlay(room,id);updateTimers();return;}
-    if(room.raid&&room.raid.phase!=='offer'){const d=room.raid;el.innerHTML=`<div class="gameplay boxing-status"><strong>Winner Takes It · Boxing Club</strong><p>${d.phase==='ready'?'Get ready… moves unlock after the countdown.':d.phase==='fight'?'Choose secretly: jab beats hook, hook beats block, block beats jab.':`${esc(room.players.find(p=>p.id===d.from)?.name)}: ${esc(d.lastBeat?.a)} · ${esc(room.players.find(p=>p.id===d.to)?.name)}: ${esc(d.lastBeat?.b)}`}</p><span>Beat ${d.round}/3 · ${d.wins.join(' : ')} · <b data-countdown="${d.ends}"></b></span>${raidHtml(room,id)}</div>`;return;}
     const me = room.players.find(p => p.id === id), myTurn = room.players[room.turn]?.id === id, host = room.host === id;
     if (room.phase === 'lobby') {
         el.innerHTML = `<div class="lobby-panel"><div><small class="eyebrow">INVITE YOUR PEOPLE</small><div class="invite-code">${room.code} ${button('⧉ Copy invite', 'invite', false, 'text-btn')}</div><p>${g.name} · ${room.players.length} at the table · ${['jackaroo','tarneeb'].includes(draft.game) ? '4 needed · opposite seats are partners' : ['pool','sudoku','wordle','cards','rpg','blackjack','darts'].includes(draft.game) ? '1–8 players' :draft.game==='werewolf'?'4–8 players':draft.game==='beerpong'?'2, 4, 6 or 8 · alternating seats form teams' : draft.game==='charades'?'2, 4, 6 or 8 · choose your pair below':'2–8 players'}</p></div><div class="lobby-actions">${button(host ? 'Start game →' : me?.ready ? 'Ready ✓' : 'I’m ready', '' + (host ? 'start' : 'ready'), !connected || (host&&draft.game==='deepPicks'&&draft.deepMode==='puffer'&&room.players.length<2) || (host&&draft.game==='pool'&&(draft.poolVariant==='eight'&&room.players.length>2||draft.poolVariant==='cutthroat'&&room.players.length!==3)) || (host&&draft.game==='jackaroo'&&room.players.length!==4) || (host&&draft.game==='werewolf'&&(room.players.length<4||draft.wolfCount*2>=room.players.length)) ||(host&&draft.game==='beerpong'&&![2,4,6,8].includes(room.players.length)) || (host && draft.game==='trivia' && (room.players.length<2||draft.triviaHostMode==='master'&&!room.triviaMaster)) || (host&&draft.game==='cards'&&draft.cardLayout==='solitaire'&&room.players.length!==1)||(host && draft.game==='charades' && ![2,4,6,8].includes(room.players.length)), 'primary')}${!host?button('Watch instead','spectate',false,'text-btn'):''}${button('Leave table', 'leave', false, 'text-btn')}</div></div>${draft.game==='trivia'&&draft.triviaHostMode==='master'?`<div class="trivia-lobby"><h3>Trivia master</h3><p>${room.triviaMaster?esc(room.players.find(p=>p.id===room!.triviaMaster)?.name)+' will ask the questions.':'One person volunteers to ask questions; everyone else competes.'}</p>${room.rules.game!=='trivia'?host?button('Apply Trivia rules','apply',false,'primary'):'Waiting for the host to apply Trivia rules.':button(room.triviaMaster===id?'Release master seat':'Volunteer as trivia master','triviaVolunteer',!!room.triviaMaster&&room.players.some(p=>p.id===room!.triviaMaster)&&room.triviaMaster!==id,'secondary')}</div>`:''}${charadeLobby(room,id)}${expansionLobby(room,id)}${draft.customNotes ? `<div class="house-contract"><strong>Tonight’s house contract</strong><p>${esc(draft.customNotes)}</p></div>` : ''}`;
@@ -307,13 +344,17 @@ function renderPeekQuickEvent(){
     const peeker=room?.phase==="playing" && ["jackaroo","bluff","tarneeb","cards","poker"].includes(room.rules.game) && room.rules.catchPeeking ? room.players.find(p=>p.peekTarget===id && p.catchUntil>Date.now() && p.peekingUntil>Date.now()) : undefined;
     layer.innerHTML=peeker?`<div class="peek-qte" data-expires="${peeker.catchUntil}" role="alert"><strong>${esc(peeker.name)} is peeking at YOUR cards!</strong><button class="danger" data-kind="catch" data-target="${peeker.id}">Slap the peeker ✋ <b data-countdown="${peeker.catchUntil}"></b></button><small>Catch them now · 8-hand peek cooldown</small></div>`:"";
 }
-function updateTimers() {document.querySelectorAll<HTMLButtonElement>('[data-ready-at]').forEach(b=>{const remaining=Math.max(0,Math.ceil((Number(b.dataset.readyAt)-Date.now())/1000));b.disabled=room?.phase!=='playing'||remaining>0;b.textContent=b.dataset.readyTitle+(remaining?' · '+remaining+'s':'');}); document.querySelectorAll<HTMLElement>(".peek-qte").forEach(el=>{if(Number(el.dataset.expires)<=Date.now())el.remove();}); document.querySelectorAll<HTMLElement>('[data-countdown]').forEach(el => { el.textContent = Math.max(0, Math.ceil((Number(el.dataset.countdown) - Date.now()) / 1000)) + 's'; }); }
+function updateTimers() {
+ const bell=document.querySelector<HTMLElement>('[data-bell]');
+ if(bell&&room?.raid)bell.textContent=Math.max(0,Math.ceil((room.raid.ends-Date.now()-clockOffset)/1000))+'s';
+ document.querySelectorAll<HTMLButtonElement>('[data-ready-at]').forEach(b=>{const remaining=Math.max(0,Math.ceil((Number(b.dataset.readyAt)-Date.now())/1000));b.disabled=room?.phase!=='playing'||remaining>0;b.textContent=b.dataset.readyTitle+(remaining?' · '+remaining+'s':'');}); document.querySelectorAll<HTMLElement>(".peek-qte").forEach(el=>{if(Number(el.dataset.expires)<=Date.now())el.remove();}); document.querySelectorAll<HTMLElement>('[data-countdown]').forEach(el => { el.textContent = Math.max(0, Math.ceil((Number(el.dataset.countdown) - Date.now() - clockOffset) / 1000)) + 's'; }); }
 setInterval(updateTimers, 250);
 setInterval(()=>{tickChaosAudio(audio,room);rooftopAudio(audio,room);},100);
 app.addEventListener('click', async (e) => {
     const el = (e.target as HTMLElement).closest<HTMLElement>('button');
     if (!el || el.hasAttribute('disabled'))
         return;
+    if(el.dataset.raidMove&&!chosenMove)chosenMove=el.dataset.raidMove;
     if(el.dataset.spectatorAction){send({type:el.dataset.spectatorAction,target:(document.querySelector('#spectator-target') as HTMLSelectElement)?.value});return;}
     if(el.dataset.kickSpectator){send({type:'kickSpectator',target:el.dataset.kickSpectator});return;}
     if(el.dataset.infoTab){infoTab=el.dataset.infoTab;showHelp();return;}
@@ -503,6 +544,7 @@ function showHelp(){document.querySelector('#modal-root')!.innerHTML=infoHtml(in
 
 
 const labels: Record<string, string> = {
+  raidEnd:'Bout complete',raidDecline:'Challenge closed',
   deal:'Shuffle up. Cards coming your way…',roll:'Dice rolling · follow your token',play:'Card on the table',draw:'One card coming your way',collect:'Picking up the pile',
   bid:'A bold bid',bidPass:'Passing the bid',trump:'Trump has been chosen',trick:'Trick won',challenge:'Calling that bluff!',peek:'A sneaky peek',catch:'Caught red-handed!',
   charadeTurn:'Partners, get ready!',soreLoserShot:'SORE LOSER · PAINTBALL!',rooftopJump:'Rooftop exit · parachute deployed',
@@ -518,12 +560,17 @@ function presentEvents() {
   if(eventRoom!==room.code){eventRoom=room.code;seenEvent=room.events.at(-1)?.id||0;return;}
   const fresh=room.events.filter(e=>e.id>seenEvent);if(!fresh.length)return;
   seenEvent=fresh.at(-1)!.id;
-  for(const e of fresh){if(Date.now()-e.at>5000)continue;showDeepPoints(e,id);scene?.play(e);audio.play(e);}
+  for(const e of fresh){if(Date.now()+clockOffset-e.at>5000)continue;if(e.kind==='puzzleCorrect'&&Number.isInteger(e.data.cell)&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+      document.querySelector('[data-puzzle-cell="'+e.data.cell+'"]')?.animate([
+        {transform:'scale(1)'},{transform:'scale(1.18)',backgroundColor:'#ffda83',color:'#1c382c'},{transform:'scale(1)'}
+      ],{duration:600});
+    }
+    showDeepPoints(e,id);scene?.play(e);audio.play(e);}
   const event=[...fresh].reverse().find(e=>e.kind.startsWith('chaos')&&e.kind!=='chaosHot') || fresh.find(e=>e.kind==='challenge') || fresh.find(e=>e.kind==='slap') || fresh.find(e=>e.kind==='trick') || fresh.find(e=>e.kind==='win') || [...fresh].reverse().find(e=>labels[e.kind]);if(!event)return;
   
   const layer=document.querySelector('#effects-layer')!;clearTimeout(effectTimer);
   const actor=room.players.find(p=>p.id===event.actor)?.name;
-  const title=['wolf','bj','dart','pong'].some(p=>event.kind.startsWith(p))?String(event.data.text||({wolfPhase:event.data.phase==='night'?'Night falls · keep your role secret':event.data.phase==='day'?'Daylight · discuss your suspicions':'Voting is open',wolfEliminated:'A player was eliminated',bjResult:'Blackjack · hand settled'} as Record<string,string>)[event.kind]||''):event.kind.startsWith('poker')?String(event.data.text||labels[event.kind]):event.kind==='chaosDie'?'CHAOS DIE · '+event.data.face+' · '+event.data.text:event.kind.startsWith('chaos')?String(event.data.text||event.data.reason||({chaosCoin:event.data.won?'DOUBLE OR NOTHING · DOUBLE!':'DOUBLE OR NOTHING · NOTHING!',chaosDie:'CHAOS DIE · '+event.data.face+' · '+event.data.text,chaosSeats:'SEAT ROULETTE!',chaosCyclone:'CYCLONE!',chaosFlip:'TABLE FLIP!',chaosBlackout:'BLACKOUT!',chaosRobin:'ROBIN HOOD!',chaosWord:'SECRET WORD SEALED',chaosOffender:'BANNED WORD · '+event.data.word,chaosBoom:'HOT POTATO EXPLODED!',chaosVote:'VOTE TO REWIND'} as Record<string,string>)[event.kind]||'CHAOS!'):event.kind==="challenge"?`${room.players.find(p=>p.id===String(event.data.player))?.name}: ${event.data.liar?"BLUFF CAUGHT!":"TOLD THE TRUTH!"} · ${room.players.find(p=>p.id===String(event.data.loser))?.name} takes ${event.data.count} ${event.data.count===1?"card":"cards"}`:event.kind==="slap"&&event.data.reason==="peek"?"CAUGHT PEEKING! ✋ · 8 hands cooldown":labels[event.kind];
+  const title=event.kind==='raidEnd'?String(event.data.text||'Bout complete'):['wolf','bj','dart','pong'].some(p=>event.kind.startsWith(p))?String(event.data.text||({wolfPhase:event.data.phase==='night'?'Night falls · keep your role secret':event.data.phase==='day'?'Daylight · discuss your suspicions':'Voting is open',wolfEliminated:'A player was eliminated',bjResult:'Blackjack · hand settled'} as Record<string,string>)[event.kind]||''):event.kind.startsWith('poker')?String(event.data.text||labels[event.kind]):event.kind==='chaosDie'?'CHAOS DIE · '+event.data.face+' · '+event.data.text:event.kind.startsWith('chaos')?String(event.data.text||event.data.reason||({chaosCoin:event.data.won?'DOUBLE OR NOTHING · DOUBLE!':'DOUBLE OR NOTHING · NOTHING!',chaosDie:'CHAOS DIE · '+event.data.face+' · '+event.data.text,chaosSeats:'SEAT ROULETTE!',chaosCyclone:'CYCLONE!',chaosFlip:'TABLE FLIP!',chaosBlackout:'BLACKOUT!',chaosRobin:'ROBIN HOOD!',chaosWord:'SECRET WORD SEALED',chaosOffender:'BANNED WORD · '+event.data.word,chaosBoom:'HOT POTATO EXPLODED!',chaosVote:'VOTE TO REWIND'} as Record<string,string>)[event.kind]||'CHAOS!'):event.kind==="challenge"?`${room.players.find(p=>p.id===String(event.data.player))?.name}: ${event.data.liar?"BLUFF CAUGHT!":"TOLD THE TRUTH!"} · ${room.players.find(p=>p.id===String(event.data.loser))?.name} takes ${event.data.count} ${event.data.count===1?"card":"cards"}`:event.kind==="slap"&&event.data.reason==="peek"?"CAUGHT PEEKING! ✋ · 8 hands cooldown":labels[event.kind];
   layer.innerHTML=`<div class="action-banner ${event.kind==='slap'||event.kind.startsWith('duel')?'comic':''}"><span>${esc(actor||'THE TABLE')}</span><strong>${esc(title)}</strong></div>`;
   effectTimer=setTimeout(()=>layer.innerHTML='',event.kind==='deal'?3400:event.kind==='roll'?2400:event.kind==='challenge'?3200:1600);
 }
@@ -548,6 +595,14 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){chaosOpen=false;syn
 function applyLayout() {
   const live=!!room&&room.phase!=='lobby', shell=document.querySelector('.shell')!;
   shell.classList.toggle('mobile-panel-open',mobileLayout.matches&&(rulesOpen||chatOpen));shell.classList.toggle('live',live);shell.classList.toggle('shelf-hidden',!shelfOpen);shell.classList.toggle('rules-hidden',!rulesOpen);shell.classList.toggle('chat-hidden',!chatOpen);shell.classList.toggle('first-person',camera==='first');shell.classList.toggle('show-hand-list',handListOpen);
+  shell.classList.toggle('at-table',!!room);
+  const rail=document.querySelector('.right-rail')!;
+  const talk=document.querySelector('#talk-toggle')!;
+  talk.textContent=(chatOpen?'▾':'▸')+' Table talk';
+  talk.setAttribute('aria-expanded',String(chatOpen));
+  if(live && mobileLayout.matches){
+    if(callPanel.parentElement===rail)rail.before(callPanel);
+  }else if(callPanel.parentElement!==rail)rail.prepend(callPanel);
   const stage=document.querySelector('.stage')!,panel=document.querySelector('#play-panel')!;
   if(live&&!mobileLayout.matches&&room?.rules.game!=='pool'){if(panel.parentElement!==stage)stage.append(panel);}else if(panel.parentElement===stage)stage.parentElement!.insertBefore(panel,stage.nextSibling);
   const toggle=document.querySelector('#rules-toggle')!;toggle.textContent=(rulesOpen?'▾':'▸')+' House rules';toggle.setAttribute('aria-expanded',String(rulesOpen));
