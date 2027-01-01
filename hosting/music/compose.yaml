@@ -1,5 +1,5 @@
 # Based on https://docs.invidious.io/installation/#docker-compose-method-production
-# Run through Start Music Service.cmd, which generates the private secrets file.
+# Run through Start House Rules + Music.cmd, which generates the private secrets file.
 services:
   invidious:
     image: quay.io/invidious/invidious:latest

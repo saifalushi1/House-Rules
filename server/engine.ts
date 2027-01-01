@@ -314,7 +314,7 @@ validateClub(r);
             r.bluffPlays++;
             r.pile.push(...selected);
             r.lastPlay = { player: id, cards: selected, claim: r.claim, expires: Date.now() + r.rules.challengeSeconds * 1000 };
-            note(r, `${p.name} claims ${selected.length} × ${rankName(r.claim)}. Call bluff?`);
+            note(r, `${p.name} claims ${selected.length} × ${rankName(r.claim)}. Call bullshit?`);
             r.claim = r.claim % 13 + 1;
             next(r);
             return;

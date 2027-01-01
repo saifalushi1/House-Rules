@@ -20,6 +20,7 @@ const sessions = new Map<string, {
     id: string;
     room?: string;
     socket?: WebSocket;
+    call?: {mic:boolean; camera:boolean};
     lastSeen: number;
 }>();
 const root = resolve('dist');
@@ -57,7 +58,30 @@ catch {
 const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 16000 });
 function send(ws: WebSocket, data: unknown) { if (ws.readyState === WebSocket.OPEN)
     ws.send(JSON.stringify(data)); }
-function broadcast(r: Room) { for (const s of sessions.values())
+const iceServers: RTCIceServer[] = [{urls:'stun:stun.cloudflare.com:3478'}];
+const {TURN_URLS,TURN_USERNAME,TURN_CREDENTIAL}=process.env;
+if(TURN_URLS && TURN_USERNAME && TURN_CREDENTIAL)
+    iceServers.push({urls:TURN_URLS.split(',').map(url=>url.trim()),username:TURN_USERNAME,credential:TURN_CREDENTIAL});
+
+function canCall(r:Room,id:string){
+    return r.players.some(p=>p.id===id && p.connected) &&
+        !(r.phase==='playing' && r.werewolf && (r.werewolf.phase==='night'||!r.werewolf.alive.includes(id)));
+}
+const lastRoster=new WeakMap<WebSocket,string>();
+function syncCalls(r:Room){
+    const seats=[...sessions.values()].filter(s=>s.room===r.code && s.socket);
+    for(const s of seats) if(!canCall(r,s.id)) s.call=undefined;
+    const members=seats.filter(s=>s.call).map(s=>({id:s.id,...s.call}));
+    const roster=JSON.stringify({code:r.code,members});
+    for(const s of seats){
+        const ws=s.socket!;
+        if(lastRoster.get(ws)!==roster){
+            send(ws,{type:'callRoster',members,iceServers:s.call?iceServers:[]});
+            lastRoster.set(ws,roster);
+        }
+    }
+}
+function broadcast(r: Room) { syncCalls(r); for (const s of sessions.values())
     if (s.room === r.code && s.socket)
         send(s.socket, { type: 'state', room: view(r, s.id) }); }
 function code() { let c: string; do {
@@ -65,7 +89,7 @@ function code() { let c: string; do {
 } while (rooms.has(c)); return c; }
 wss.on('connection', (ws, req) => {
     let token = '';
-    let count = 0;
+    let count = 0, signals = 0;
     let window = Date.now();
     let alive = true,musicLookupAt=0,musicLookupBusy=false;
     ws.on('pong', () => alive = true);
@@ -77,11 +101,11 @@ wss.on('connection', (ws, req) => {
         try {
             if (Date.now() - window > 1000) {
                 window = Date.now();
-                count = 0;
+                count = signals = 0;
             }
-            if (++count > 25)
-                throw new Error('Slow down a little.');
             const msg = JSON.parse(raw.toString()) as Action;
+            if (msg.type==='callSignal' ? ++signals>150 : ++count>25)
+                throw new Error('Slow down a little.');
             if (msg.type === 'hello') {
                 if (token)
                     throw new Error('Session is already initialized.');
@@ -92,6 +116,7 @@ wss.on('connection', (ws, req) => {
                     sessions.set(token, s);
                 }
                 const old = s.socket;
+                s.call=undefined;
                 s.socket = ws;
                 if (old && old !== ws)
                     old.close(4000, 'Session opened elsewhere');
@@ -145,6 +170,7 @@ wss.on('connection', (ws, req) => {
                         throw new Error('That table is full.');
                 }
                 if(msg.type==='watch')addSpectator(r,s.id,msg.name);else r.players.push(player(s.id, msg.name, r.players.length));
+                lastRoster.delete(ws);
                 s.room = r.code;
                 note(r, msg.type==='watch'?r.spectators!.at(-1)!.name+' joined the audience.':r.players.at(-1)!.name+' joined the table.');
                 broadcast(r);
@@ -153,6 +179,24 @@ wss.on('connection', (ws, req) => {
             const r = rooms.get(s.room || '');
             if (!r)
                 throw new Error('Join a room first.');
+            if(msg.type==='call'){
+                s.call=msg.join===true && canCall(r,s.id) ? {mic:msg.mic===true,camera:msg.camera===true} : undefined;
+                syncCalls(r);
+                return;
+            }
+            if(msg.type==='callSignal'){
+                if(!s.call || !canCall(r,s.id) || msg.to===s.id)return;
+                const peer=[...sessions.values()].find(p=>p.room===r.code && p.id===msg.to);
+                if(!peer?.socket || !peer.call || !canCall(r,peer.id))return;
+                if(msg.event==='signal'){
+                    const data=msg.data as {epoch?:string;description?:RTCSessionDescriptionInit;candidate?:RTCIceCandidateInit};
+                    if(!data || typeof data.epoch!=='string'||data.epoch.length>64)return;
+                    if(data.description ? !['offer','answer'].includes(data.description.type) || typeof data.description.sdp!=='string'
+                        : typeof data.candidate?.candidate!=='string')return;
+                }else if(msg.event!=='recover' && msg.event!=='retry')return;
+                send(peer.socket,{type:'callSignal',from:s.id,event:msg.event,data:msg.data});
+                return;
+            }
             if (msg.type === 'deepRecap') {
                 const page = deepRecapPage(r,msg.index,msg.start,msg.filter,msg.query);
                 send(ws,{type:'deepRecapPage', ...page, request:msg.request});
@@ -174,6 +218,7 @@ wss.on('connection', (ws, req) => {
                     throw new Error('Return to the lobby before leaving. Closing the tab saves your seat.');
                 removeSpectator(r,s.id);
                 r.players = r.players.filter(p => p.id !== s.id);
+                s.call=undefined;
                 s.room = undefined;
                 send(ws, { type: 'left' });
                 if (r.host === s.id) {
@@ -192,6 +237,7 @@ wss.on('connection', (ws, req) => {
             if (msg.type === 'kick'||msg.type==='kickSpectator') {
                 for (const kicked of sessions.values())
                     if (kicked.room === r.code && !r.players.some(p => p.id === kicked.id)&&!r.spectators?.some(p=>p.id===kicked.id)) {
+                        kicked.call=undefined;
                         kicked.room = undefined;
                         if (kicked.socket)
                             send(kicked.socket, { type: 'left' });
@@ -208,7 +254,7 @@ wss.on('connection', (ws, req) => {
         }
     });
     ws.on('close', () => { clearInterval(heartbeat); const s = sessions.get(token); if (s?.socket !== ws)
-        return; s.socket = undefined; s.lastSeen = Date.now(); const r = rooms.get(s.room || ''); const p = r?.players.find(p => p.id === s.id)||r?.spectators?.find(p=>p.id===s.id); if (r && p) {
+        return; s.call=undefined; s.socket = undefined; s.lastSeen = Date.now(); const r = rooms.get(s.room || ''); const p = r?.players.find(p => p.id === s.id)||r?.spectators?.find(p=>p.id===s.id); if (r && p) {
         p.connected = false;
         note(r, p.name+(r.spectators?.some(g=>g.id===p.id)?' disconnected from the audience.':' disconnected. Their seat is saved.'));
         if (r.phase === 'lobby' && r.host === p.id)
@@ -224,10 +270,14 @@ setInterval(() => { for (const r of rooms.values())
     if (!s.socket && s.lastSeen < expiry)
         sessions.delete(key); }, 500).unref();
 const port = Number(process.env.PORT || 3000);
-server.listen(port, '0.0.0.0', () => { console.log(`House Rules server: http://localhost:${port}`); for (const nets of Object.values(networkInterfaces()))
+server.listen(port, '0.0.0.0', () => { const address = server.address();
+    const listeningPort = typeof address === 'object' && address ? address.port : port;
+    console.log(`House Rules server: http://localhost:${listeningPort}`); for (const nets of Object.values(networkInterfaces()))
     for (const n of nets || [])
         if (n.family === 'IPv4' && !n.internal)
-            console.log(`Friends on your Wi-Fi: http://${n.address}:${port}`); });
+            console.log(`Friends on your Wi-Fi: http://${n.address}:${listeningPort}`);
+    if (process.connected) process.send?.({ port: listeningPort });
+});
 if (process.argv.includes('--dev')) {
     const { spawn } = await import('node:child_process');
     const vite = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--host', '0.0.0.0'], { stdio: 'inherit' });

@@ -25,7 +25,19 @@ test('boxing enforces preparation, private choices, visible reveal and delayed s
  assert.equal(r.raid,undefined);assert.equal(r.players[0].cash,cash[0]+cash[1]);assert.equal(r.players[1].cash,0);
 });
 test('ring relocates fighters/spectators and distinctly poses jab and block',t=>{let now=10000;t.mock.method(Date,'now',()=>now);const r=room('cards',{chaosRaid:true});act(r,'p0',{type:'raidOffer',target:'p1'});act(r,'p1',{type:'raidAccept'});expire(r);act(r,'p0',{type:'raidMove',move:'jab'});act(r,'p1',{type:'raidMove',move:'block'});now+=800;
- const group=()=>new THREE.Group(),actors=new Map(r.players.map(p=>{const g=group();g.userData={chairParts:[],arms:[group(),group()]};return[p.id,g] as const;}));const fake:any={room:view(r,'p2'),scene:new THREE.Scene(),actorMap:actors,group:group(),pieces:group(),tokens:group(),dice:group(),ownHand:group(),environment:{group:group()},expansionFX:{group:group()},pokerFX:{group:group()},clubFX:{group:group()},game:'cards',mesh:(geometry:any,color:number,x=0,y=0,z=0)=>{const m=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color}));m.position.set(x,y,z);return m;},label:()=>group()};const visuals=new BoxingVisuals(fake);visuals.update();assert.equal(visuals.ring.visible,true);assert.equal(fake.environment.group.visible,false);assert.ok(Math.abs(actors.get('p0')!.position.x)<1.15);assert.ok(actors.get('p1')!.userData.arms[0].rotation.x>2);assert.ok(actors.get('p2')!.position.length()>4);assert.equal(fake.ownHand.visible,false);
+ const group=()=>new THREE.Group(),actors=new Map(r.players.map(p=>{const g=group();g.userData={chairParts:[],arms:[group(),group()],ring:group()};return[p.id,g] as const;}));const fake:any={room:view(r,'p2'),scene:new THREE.Scene(),actorMap:actors,group:group(),pieces:group(),tokens:group(),dice:group(),ownHand:group(),environment:{group:group()},expansionFX:{group:group()},pokerFX:{group:group()},clubFX:{group:group()},spectatorFX:{group:group()},jackFX:{group:group()},burst(){},game:'cards',mesh:(geometry:any,color:number,x=0,y=0,z=0)=>{const m=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color}));m.position.set(x,y,z);return m;},label:()=>group()};const visuals=new BoxingVisuals(fake);visuals.update();assert.equal(visuals.ring.visible,true);assert.equal(fake.environment.group.visible,false);
+ // The seated avatars are replaced by articulated boxing models during a bout.
+ assert.equal(actors.get('p0')!.visible,false);
+ assert.equal(actors.get('p1')!.visible,false);
+ const jab=visuals.ring.getObjectByName('Red corner')!,block=visuals.ring.getObjectByName('Blue corner')!;
+ assert.ok(jab.position.x<0 && block.position.x>0);
+ const lead=jab.getObjectByName('Lead glove')!,rear= jab.getObjectByName('Rear glove')!;
+ assert.ok(lead.position.z<rear.position.z,'jab extends the lead glove');
+ const guard=block.getObjectByName('Lead glove')!;
+ assert.equal(guard.position.y,block.getObjectByName('Rear glove')!.position.y);
+ assert.ok(guard.position.y>lead.position.y,'block lifts both gloves');
+ assert.ok(visuals.zoom>0);
+ assert.ok(actors.get('p2')!.position.length()>4);assert.equal(fake.ownHand.visible,false);
 });
 test('Scribble shares its victory chime with everyone, including during Blackout, and has a six-second break',t=>{let now=10000;t.mock.method(Date,'now',()=>now);const r=room('scribble',{chaosBlackout:true,chaosRandomPercent:100});act(r,'p0',{type:'scribbleChoose',word:r.scribble!.choices[0]});act(r,'p1',{type:'scribbleGuess',text:r.scribble!.word});assert.ok(view(r,'p2').events.some(e=>e.kind==='scribbleChime'));act(r,'p2',{type:'scribbleGuess',text:r.scribble!.word});assert.equal(r.scribble!.phase,'result');assert.equal(r.scribble!.ends-now,6000);assert.ok(r.events.some(e=>e.kind==='scribbleIntermission'));now+=5999;tick(r);assert.equal(r.scribble!.phase,'result');now++;tick(r);assert.equal(r.scribble!.phase,'choose');const tones:number[]=[];GameAudio.prototype.play.call({tone:(f:number)=>tones.push(f)} as any,{id:1,kind:'scribbleChime',at:now,data:{}});assert.equal(tones.length,3);
 });

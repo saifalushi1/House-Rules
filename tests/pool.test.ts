@@ -3,7 +3,34 @@ function setup(variant:PoolVariant='nine',count=variant==='cutthroat'?3:2,extra:
 function shoot(r:Room,extra:Record<string,unknown>={}){act(r,r.players[r.turn].id,{type:'poolShoot',serial:r.pool!.serial,angle:0,power:.7,pocket:0,...extra});}
 function outcome(r:Room,pots:number[],extra:Partial<PoolResult>={},called=0){const s=r.pool!,balls=structuredClone(s.balls);for(const n of pots)balls.find(b=>b.n===n)!.down=true;s.pending={balls,potted:pots.map(n=>({n,pocket:0})),first:1,rail:true,player:r.players[r.turn].id,called,wasBreak:false,...extra};s.phase='rolling';s.ends=1;r.busyUntil=0;tick(r);}
 test('all pool racks have exactly one cue ball and unique non-overlapping numbered balls',()=>{for(const variant of ['eight','nine','cutthroat'] as const){const balls=poolRack(variant);assert.equal(balls.length,variant==='nine'?10:16);assert.equal(new Set(balls.map(b=>b.n)).size,balls.length);for(let i=0;i<balls.length;i++)for(let j=i+1;j<balls.length;j++)assert.ok(Math.hypot(balls[i].x-balls[j].x,balls[i].y-balls[j].y)>POOL_R*2);}});
-test('fixed-step break physics is deterministic, conserves ball identities and reaches rest',()=>{const rack=poolRack('eight'),a=simulatePool(rack,0,1),b=simulatePool(rack,0,1);assert.deepEqual(a,b);assert.equal(a.first,1);assert.ok(a.frames.length>10&&a.frames.length<=362);assert.ok(a.duration<=12000);assert.deepEqual(rack,poolRack('eight'));for(const ball of a.balls){assert.ok(Number.isFinite(ball.x)&&Number.isFinite(ball.y));if(!ball.down){assert.ok(Math.abs(ball.x)<2.01);assert.ok(Math.abs(ball.y)<1.01);}}});
+function assertEightBallRack(balls:ReturnType<typeof poolRack>){
+ const [cue,...objects]=balls;
+ assert.deepEqual(objects.map(b=>b.n).sort((a,b)=>a-b),Array.from({length:15},(_,i)=>i+1));
+ assert.equal(cue.n,0);
+ assert.ok(cue.x<0&&cue.y===0);
+ assert.ok(balls.every(b=>!b.down));
+ assert.equal(objects[4].n,8);
+ assert.equal(objects[4].y,0);
+ const corners=[objects[10].n,objects[14].n];
+ assert.equal(corners.filter(n=>n<8).length,1);
+ assert.equal(corners.filter(n=>n>8).length,1);
+}
+test('default pool preset starts, reracks and restarts with the full standard 8-ball rack',()=>{
+ assert.equal(defaults.poolVariant,'eight');
+ const r=setup(defaults.poolVariant,2,{poolRace:2});
+ assertEightBallRack(view(r,'p0').pool!.balls);
+ r.pool!.groups={p0:'solids',p1:'stripes'};
+ r.pool!.balls.forEach(ball=>{if(ball.n>0&&ball.n<8)ball.down=true;});
+ outcome(r,[8],{first:8});
+ assert.equal(r.pool!.phase,'rackEnd');
+ r.pool!.ends=1;
+ tick(r);
+ assert.equal(r.pool!.rack,2);
+ assertEightBallRack(r.pool!.balls);
+ act(r,'p0',{type:'restart'});
+ assertEightBallRack(r.pool!.balls);
+});
+test('fixed-step break physics is deterministic, conserves ball identities and reaches rest',()=>{const rack=poolRack('eight'),original=structuredClone(rack),a=simulatePool(rack,0,1),b=simulatePool(rack,0,1);assert.deepEqual(a,b);assert.equal(a.first,rack[1].n);assert.ok(a.frames.length>10&&a.frames.length<=362);assert.ok(a.duration<=12000);assert.deepEqual(rack,original);assert.deepEqual(a.balls.map(ball=>ball.n),rack.map(ball=>ball.n));for(const ball of a.balls){assert.ok(Number.isFinite(ball.x)&&Number.isFinite(ball.y));if(!ball.down){assert.ok(Math.abs(ball.x)<2.01);assert.ok(Math.abs(ball.y)<1.01);}}});
 test('physics pockets a real straight ball and reports first contact and exact pocket',()=>{const balls=[{n:0,x:0,y:.2,down:false},{n:1,x:0,y:-.65,down:false}],result=simulatePool(balls,-Math.PI/2,.3);assert.equal(result.first,1);assert.ok(result.potted.some(p=>p.n===1&&p.pocket===1));assert.ok(result.balls.find(b=>b.n===1)!.down);});
 for(const variant of ['eight','nine','cutthroat'] as const){
  test(variant+': lifecycle, restart, early end and spectator views retain no card props',()=>{const r=setup(variant);assert.equal(r.pool!.phase,'aim');assert.ok(r.players.every(p=>p.hand.length===0));const v=view(r,'viewer');assert.equal(v.pool!.variant,variant);act(r,'p0',{type:'endGame'});assert.equal(r.phase,'finished');act(r,'p0',{type:'restart'});assert.equal(r.pool!.serial,0);assert.ok(r.pool!.balls.every(b=>!b.down));act(r,'p0',{type:'lobby'});assert.equal(r.phase,'lobby');});

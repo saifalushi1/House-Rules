@@ -13,7 +13,7 @@ function Find-Docker {
         (Join-Path $env:LOCALAPPDATA 'Programs\DockerDesktop\resources\bin\docker.exe'),
         (Join-Path $env:ProgramFiles 'Docker\Docker\resources\bin\docker.exe')
     )) { if (Test-Path -LiteralPath $candidate) { return $candidate } }
-    throw 'Install Docker Desktop for Windows x86_64 first, open it, accept its agreement yourself and wait for its Linux engine to run. Then run Start Music Service.cmd again. Setup: https://docs.docker.com/desktop/setup/install/windows-install/'
+    throw 'Install Docker Desktop for Windows x86_64 first, open it, accept its agreement yourself and wait for its Linux engine to run. Then run Start House Rules + Music.cmd again. Setup: https://docs.docker.com/desktop/setup/install/windows-install/'
 }
 function Invoke-Docker([string[]]$dockerArguments) {
     & $script:dockerPath @dockerArguments
@@ -28,10 +28,10 @@ function New-Secret([int]$bytes) {
 function Set-GameMusic {
     $envFile = Join-Path $projectRoot '.env'
     $text = ''
+    $original = ''
     if (Test-Path -LiteralPath $envFile) {
         $text = [IO.File]::ReadAllText($envFile)
-        $backup = Join-Path $stateDirectory ('game-env-backup-' + [Guid]::NewGuid().ToString('N'))
-        [IO.File]::Copy($envFile, $backup)
+        $original = $text
     }
     $settings = [ordered]@{ MUSIC_PROVIDER = 'invidious'; MUSIC_API_URL = 'http://127.0.0.1:3001' }
     foreach ($key in $settings.Keys) {
@@ -41,7 +41,13 @@ function Set-GameMusic {
         else { $text = $text.TrimEnd() + "`n" + $line + "`n" }
     }
     # All companion traffic stays behind the Invidious origin; no extra stream origins are needed.
-    [IO.File]::WriteAllText($envFile, $text.TrimStart([char[]]"`r`n"), $utf8)
+    $text = $text.TrimStart([char[]]"`r`n")
+    if ($original -ceq $text) { return }
+    if (Test-Path -LiteralPath $envFile) {
+        $backup = Join-Path $stateDirectory ('game-env-backup-' + [Guid]::NewGuid().ToString('N'))
+        [IO.File]::Copy($envFile, $backup)
+    }
+    [IO.File]::WriteAllText($envFile, $text, $utf8)
 }
 
 try {
@@ -52,6 +58,13 @@ try {
         $engineType = & $script:dockerPath info --format '{{.OSType}}' 2>$null
         $engineExit = $LASTEXITCODE
     } finally { $ErrorActionPreference = $previousPreference }
+    if ($engineExit -ne 0 -and -not $Check -and -not $Stop) {
+        Write-Host 'Starting Docker Desktop for the private music service...' -ForegroundColor Yellow
+        & $script:dockerPath desktop start --timeout 120
+        if ($LASTEXITCODE -ne 0) { throw 'Open Docker Desktop manually, check WSL and wait for the Linux engine. Then rerun Start House Rules + Music.cmd.' }
+        $engineType = & $script:dockerPath info --format '{{.OSType}}'
+        $engineExit = $LASTEXITCODE
+    }
     if ($engineExit -ne 0 -or ($engineType -join '').Trim() -ne 'linux') { throw 'Open Docker Desktop and wait for its Linux engine to start. If Windows requests WSL setup or a reboot, finish that first, then rerun this launcher.' }
     Invoke-Docker @('compose', 'version')
     if ($Check) { Write-Host 'Docker and its Linux engine are ready. No service or configuration was changed.' -ForegroundColor Green; exit 0 }
@@ -93,12 +106,12 @@ try {
         } catch { }
         Start-Sleep -Seconds 2
     }
-    if (-not $healthy) { throw 'Invidious did not become ready. Its containers remain available for diagnosis. Use Stop Music Service.cmd to stop them; House Rules configuration was not changed.' }
+    if (-not $healthy) { throw 'Invidious did not become ready. Its containers remain available for diagnosis. Use powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\Start-Music-Service.ps1 -Stop to stop them; House Rules configuration was not changed.' }
     Set-GameMusic
     Write-Host ''
     Write-Host 'Private music service is ready. House Rules now points to it.' -ForegroundColor Green
-    Write-Host 'Restart House Rules when your current game is finished, then refresh the browsers and try a music search.'
-    Write-Host 'An upstream YouTube block can still prevent individual searches or streams. Use Stop Music Service.cmd when you want to stop this service.'
+    Write-Host 'Keep Docker Desktop running while using the music service.'
+    Write-Host 'An upstream YouTube block can still prevent individual searches or streams. Use powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\Start-Music-Service.ps1 -Stop when you want to stop this service.'
 } catch {
     Write-Host ''
     Write-Host $_.Exception.Message -ForegroundColor Red

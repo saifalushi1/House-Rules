@@ -10,7 +10,7 @@ if (build.status !== 0) process.exit(build.status ?? 1);
 
 const folder = join(stage, 'House Rules');
 mkdirSync(join(folder, 'node_modules'), { recursive: true });
-for (const path of ['dist', 'dist-server', 'Start House Rules.cmd', 'Start-House-Rules.ps1']) {
+for (const path of ['dist', 'dist-server', 'Start House Rules.cmd', 'Start-House-Rules.ps1', 'scripts/launch.mjs']) {
   cpSync(path, join(folder, path), { recursive: true });
 }
 cpSync(realpathSync('node_modules/ws'), join(folder, 'node_modules/ws'), { recursive: true });
@@ -21,4 +21,4 @@ mkdirSync(notices);
 for (const path of ['PUZZLE-DATA-LICENSE.md', 'DEEP-PICKS-DATA.md']) cpSync(join('server', path), join(notices,path));
 cpSync('node_modules/three/LICENSE', join(notices, 'three-LICENSE.txt'));
 cpSync('node_modules/vite/LICENSE.md', join(notices, 'vite-LICENSE.md'));
-writeFileSync(join(folder, 'START HERE.txt'), `House Rules ${version}\r\n\r\n1. Extract this ZIP to a normal folder.\r\n2. Install Node.js 22.12 or newer from https://nodejs.org if needed.\r\n3. Double-click Start House Rules.cmd and open http://localhost:3000.\r\n\r\nThe terminal shows the address friends on the same network can use.\r\nPress Ctrl+C in the terminal to stop the server.\r\n`);
+writeFileSync(join(folder, 'START HERE.txt'), `House Rules ${version}\r\n\r\n1. Extract this ZIP to a normal folder.\r\n2. Install Node.js 22.12 or newer from https://nodejs.org if needed.\r\n3. Double-click Start House Rules.cmd.\r\n\r\nInstall cloudflared (https://developers.cloudflare.com/tunnel/downloads/) for sharing.\r\nFor local play run powershell -ExecutionPolicy Bypass -File Start-House-Rules.ps1 -Mode Local.\r\nOpen the public HTTPS link from the terminal before copying a room invite.\r\nKeep the window open while playing. Ctrl+C stops the game and tunnel.\r\n`);
