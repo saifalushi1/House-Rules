@@ -1,0 +1,12 @@
+import type {Sport} from '../../../shared/arcade';
+import {Bowling,Bridges,Derby} from './lanes';
+import {Curling,Discs,Golf} from './greens';
+import {Archery,Hoops} from './range';
+import {Hockey,Tennis} from './rallies';
+import {Bumpers,Coins,Lava,Panic,Swords} from './arena';
+import {Tug} from './rope';
+import {Trail} from './trail';
+import type {Host,Play} from './play';
+const sets:Record<Sport,new(v:Host,g:Sport)=>Play>={bowling:Bowling,miniGolf:Golf,tableTennis:Tennis,archery:Archery,derby:Derby,shootout:Hoops,swords:Swords,airHockey:Hockey,frisbee:Discs,curling:Curling,treasure:Trail,lava:Lava,catchCoins:Coins,bumpers:Bumpers,giant:Swords,bridges:Bridges,panic:Panic,tug:Tug};
+export const makePlay=(v:Host,g:Sport)=>new sets[g](v,g);
+export type {Host,Play};

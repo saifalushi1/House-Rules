@@ -10,6 +10,7 @@ import {SolitaireView} from './solitaire';
 import {PokerView} from './poker';
 import {BlackjackView} from './blackjack';
 import {TarneebView} from './tarneeb';
+import {ChessView} from './chess';
 import {JackarooView} from './jackaroo';
 import {PropertyView} from './property';
 import {LifeView} from './life';
@@ -23,6 +24,6 @@ import {DeepView} from './deep';
 import {CharadesView} from './charades';
 import {WerewolfView} from './werewolf';
 type Make=new(t:Table)=>GameView;
-const views:Partial<Record<Game,Make>>={jackaroo:JackarooView,property:PropertyView,life:LifeView,rpg:RpgView,bluff:BluffView,tarneeb:TarneebView,cards:CardsView,poker:PokerView,blackjack:BlackjackView,pool:PoolView,darts:DartsView,beerpong:PongView};
+const views:Partial<Record<Game,Make>>={chess:ChessView,jackaroo:JackarooView,property:PropertyView,life:LifeView,rpg:RpgView,bluff:BluffView,tarneeb:TarneebView,cards:CardsView,poker:PokerView,blackjack:BlackjackView,pool:PoolView,darts:DartsView,beerpong:PongView};
 Object.assign(views,{wordle:WordleView,scribble:ScribbleView,sudoku:SudokuView,trivia:TriviaView,deepPicks:DeepView,charades:CharadesView,werewolf:WerewolfView});
 export function makeGame(t:Table,r:Rules):GameView{if(isSport(r.game))return new ArcadeView(t,r.game);return new(r.game==='cards'&&r.cardLayout==='solitaire'?SolitaireView:views[r.game]??BluffView)(t);}

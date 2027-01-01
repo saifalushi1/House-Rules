@@ -135,6 +135,8 @@ export class Character extends THREE.Group{
  place(at:V3,yaw:number){this.walking?.done();this.walking=undefined;this.position.set(...at);this.rotation.y=yaw;}
  hold(o:THREE.Object3D,hand:'l'|'r'='r',at:V3=[0,-.07,.02],rot:V3=[0,0,0]){o.position.set(...at);o.rotation.set(...rot);this.hands[hand].g.add(o);return o;}
  hand(side:'l'|'r'='r',out=new THREE.Vector3()){return this.hands[side].g.localToWorld(out.set(0,-.07,.02));}
+ /** For looking out of someone's own eyes: everything but their arms steps aside. */
+ armsOnly(on:boolean){this.torso.visible=!on;for(const k of['tl','tr','sl','sr','fl','fr'])this.parts[k].visible=!on;}
  top(out=new THREE.Vector3()){return this.head.localToWorld(out.set(0,.42,0));}
  face3(out=new THREE.Vector3()){return this.head.localToWorld(out.set(0,.16,.12));}
  /** Character-space point for a world position: use it to reach for things. */

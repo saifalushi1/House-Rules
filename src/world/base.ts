@@ -23,6 +23,14 @@ export abstract class World extends THREE.Group{
  static CLEAR=4.6;
  open(){this.build();this.light();return this;}
  protected add2<T extends THREE.Object3D>(o:T,at?:V3,yaw=0,scale=1){if(at)o.position.set(...at);if(yaw)o.rotation.y=yaw;if(scale!==1)o.scale.setScalar(scale);this.add(o);return o;}
+ /** Cut the scenery out of a space, all the way to the camera, so a large set can stand there. Ground stays. */
+ clearing(space?:{half:number;back:number}){
+  for(const [m,was] of this.cut){(Array.isArray(m.material)?m.material:[m.material]).forEach(x=>x.dispose());m.material=was;}this.cut.clear();if(!space)return;
+  const v=THREE.Vector3,planes=[new THREE.Plane(new v(0,-1,0),.1),new THREE.Plane(new v(1,0,0),-space.half),new THREE.Plane(new v(-1,0,0),-space.half),new THREE.Plane(new v(0,0,-1),-space.back)],made=new Map<THREE.Material,THREE.Material>();
+  const copy=(x:THREE.Material)=>{let c=made.get(x);if(!c){c=x.clone();c.onBeforeCompile=x.onBeforeCompile;c.customProgramCacheKey=x.customProgramCacheKey;c.clippingPlanes=planes;c.clipIntersection=true;c.clipShadows=true;made.set(x,c);}return c;};
+  const visit=(o:THREE.Object3D)=>{if(o instanceof Character)return;const m=o as THREE.Mesh;if(m.isMesh&&!(m.material as THREE.ShaderMaterial).isShaderMaterial){this.cut.set(m,m.material);m.material=Array.isArray(m.material)?m.material.map(copy):copy(m.material);}o.children.forEach(visit);};this.children.forEach(visit);
+ }
+ private cut=new Map<THREE.Mesh,THREE.Material|THREE.Material[]>();
  every(f:(dt:number,t:number)=>void){this.live.push(f);}
  frame(dt:number,t:number){for(const f of this.live)f(dt,t);for(const c of this.folk)c.update(dt,t);}
  /** A resident of the world with a job to do. */

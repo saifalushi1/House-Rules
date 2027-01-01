@@ -1,5 +1,6 @@
 import {readLook} from '../shared/appearance.js';
 import {startDeep,handleDeep,tickDeep,missDeep,deepView} from './deep-picks.js';
+import {initChess,handleChess,tickChess,validateChess} from './chess.js';
 import {initPool,handlePool,tickPool,skipPool,validatePoolPlayers} from './pool.js';
 import {initPuzzle,handlePuzzle,tickPuzzle,skipPuzzle,puzzleView} from './puzzles.js';
 import {handleMusic,tickMusic} from './music.js';
@@ -55,7 +56,7 @@ export function start(r: Room) {
 validateClub(r);
     need(r.phase === 'lobby', 'Return to the lobby before starting.');
     need(r.rules.game !== 'deepPicks' || r.rules.deepMode !== 'puffer' || r.players.length >= 2, 'Puffer Showdown needs at least two players.');
-    validatePoolPlayers(r);normalizeChaos(r.rules,r.players.length);
+    validateChess(r);validatePoolPlayers(r);normalizeChaos(r.rules,r.players.length);
     const min = ['deepPicks','pool','sudoku','wordle','cards','rpg','blackjack','darts'].includes(r.rules.game) ? 1 : 2;
     need(r.rules.game!=='cards'||r.rules.cardLayout!=='solitaire'||r.players.length===1,'Solitaire needs exactly one player.');
     need(r.players.length >= min, `This game needs at least ${min} players.`);
@@ -65,7 +66,7 @@ validateClub(r);
     need(r.rules.game!=='trivia'||r.rules.triviaHostMode==='everyone'||r.players.some(p=>p.id===r.triviaMaster&&p.connected),'Choose a trivia master before starting.');
     if(r.rules.game==='charades')prepareCharadeTeams(r);
     r.retaliated=[];r.finishEffectsDone=false;r.endReason=undefined;r.charadeSession=undefined;
-    r.deep=undefined;r.pool=undefined;r.puzzle=undefined;r.jackaroo=undefined;r.werewolf=undefined;r.blackjack=undefined;r.darts=undefined;r.pong=undefined;r.chaos=undefined;r.poker=undefined;r.trivia=undefined;r.solitaire=undefined;r.scribble=undefined;r.raid=undefined;
+    r.deep=undefined;r.chess=undefined;r.pool=undefined;r.puzzle=undefined;r.jackaroo=undefined;r.werewolf=undefined;r.blackjack=undefined;r.darts=undefined;r.pong=undefined;r.chaos=undefined;r.poker=undefined;r.trivia=undefined;r.solitaire=undefined;r.scribble=undefined;r.raid=undefined;
     r.charadeMatchEnds=r.rules.game==='charades'?Date.now()+r.rules.charadeMatchSeconds*1000:0;r.charadeCorrect=Array(r.players.length/2|0).fill(0);r.charadeScores=Array(r.players.length/2|0).fill(0);
     r.bluffPlays = 0; r.tradeOffers = []; r.clash = undefined; r.duel = undefined; r.deniedTrumps = []; r.busyUntil = 0; r.rollDice = [];
     r.spectatorGhost=undefined;
@@ -103,7 +104,7 @@ validateClub(r);
     }
     else if (r.rules.game === 'charades')initCharades(r);
     if(r.rules.game==='jackaroo')initJackaroo(r);if(r.rules.game==='werewolf')initWerewolf(r);if(r.rules.game==='blackjack')initBlackjack(r);if(r.rules.game==='darts')initDarts(r);if(r.rules.game==='beerpong')initPong(r);if(r.rules.game==='poker')initPoker(r);
-    startDeep(r);initPool(r);initPuzzle(r);
+    startDeep(r);initChess(r);initPool(r);initPuzzle(r);
     if(r.rules.game==='trivia')initializeTrivia(r);
     if(r.rules.game==='scribble')initScribble(r);
     if(r.rules.game==='rpg')initRpg(r);
@@ -120,12 +121,12 @@ else if (r.round > r.rules.roundLimit) {
     finish(r, winner.name);
 } }
 export function worth(r: Room, p: Player) { return p.cash + r.tiles.filter(t => t.owner === p.id).reduce((n, t) => n + t.price, 0); }
-function rawView(r: Room, id: string): View { const { deck, players, lastPlay, charadeBag: _, charade, duel, tradeOffers, trivia: privateTrivia, solitaire:privateSolitaire,scribble:privateScribble,raid:privateRaid,poker:privatePoker,werewolf:privateWolf,blackjack:privateBj,puzzle:privatePuzzle,deep:privateDeep, ...publicRoom } = r; const me=players.find(p=>p.id===id);const visiblePeek=r.phase==='playing'&&me&&me.peekTarget&&me.peekRevealed&&me.peekRevealsAt<=Date.now()&&me.peekingUntil>Date.now()?players.find(p=>p.id===me.peekTarget)?.hand.slice(0,3):undefined;return { ...publicRoom,deep:deepView(r),puzzle:puzzleView(r,id),spectating:!!r.spectators?.some(s=>s.id===id),serverNow:Date.now(),werewolf:werewolfView(r,id),blackjack:blackjackView(r),poker:pokerView(r),rpg:r.rules.game==='rpg'?r.rpg:undefined,solitaire:solitaireView(r),scribble:scribbleView(r,id),raid:r.raid?{from:r.raid.from,to:r.raid.to,stake:r.raid.stake,phase:r.raid.phase,lastBeat:r.raid.lastBeat,pausedAt:r.raid.pausedAt,ends:r.raid.ends,round:r.raid.round,wins:r.raid.wins,ready:Object.keys(r.raid.choices)}:undefined, chaos:r.chaos?{...r.chaos,word:chaosWord(r,id)}:undefined, trivia:triviaView(r,id), peek:visiblePeek, tradeOffers: tradeOffers.filter(t => t.from === id || t.to === id), duel: duel ? { acePlayer: duel.acePlayer, trumpPlayer: duel.trumpPlayer, card: duel.card, round: duel.round, score: duel.score, ends: duel.ends, ready: Object.keys(duel.choices) } : undefined, players: players.map(({ hand, ...p }) => ({ ...p, handCount: hand.length })), hand: players.find(p => p.id === id)?.hand || [], deckCount: deck.length, pileCount: r.pile.length, lastPlay: lastPlay ? { player: lastPlay.player, count: lastPlay.cards.length, claim: lastPlay.claim, expires: lastPlay.expires } : undefined, charade: charade ? { actor: charade.actor,guesser:charade.guesser, ends: charade.ends, ...(id === charade.actor ? { prompt: charade.prompt } : {}) } : undefined, pile: r.rules.game === 'bluff' ? [] : r.pile }; }
+function rawView(r: Room, id: string): View { const { deck, players, lastPlay, charadeBag: _, charade, duel, tradeOffers, trivia: privateTrivia, solitaire:privateSolitaire,scribble:privateScribble,raid:privateRaid,poker:privatePoker,werewolf:privateWolf,blackjack:privateBj,puzzle:privatePuzzle,deep:privateDeep, ...publicRoom } = r; const me=players.find(p=>p.id===id);const visiblePeek=r.phase==='playing'&&me&&me.peekTarget&&me.peekRevealed&&me.peekRevealsAt<=Date.now()&&me.peekingUntil>Date.now()?players.find(p=>p.id===me.peekTarget)?.hand.slice(0,3):undefined;return { ...publicRoom,chess:r.chess&&{...r.chess,seen:undefined},deep:deepView(r),puzzle:puzzleView(r,id),spectating:!!r.spectators?.some(s=>s.id===id),serverNow:Date.now(),werewolf:werewolfView(r,id),blackjack:blackjackView(r),poker:pokerView(r),rpg:r.rules.game==='rpg'?r.rpg:undefined,solitaire:solitaireView(r),scribble:scribbleView(r,id),raid:r.raid?{from:r.raid.from,to:r.raid.to,stake:r.raid.stake,phase:r.raid.phase,lastBeat:r.raid.lastBeat,pausedAt:r.raid.pausedAt,ends:r.raid.ends,round:r.raid.round,wins:r.raid.wins,ready:Object.keys(r.raid.choices)}:undefined, chaos:r.chaos?{...r.chaos,word:chaosWord(r,id)}:undefined, trivia:triviaView(r,id), peek:visiblePeek, tradeOffers: tradeOffers.filter(t => t.from === id || t.to === id), duel: duel ? { acePlayer: duel.acePlayer, trumpPlayer: duel.trumpPlayer, card: duel.card, round: duel.round, score: duel.score, ends: duel.ends, ready: Object.keys(duel.choices) } : undefined, players: players.map(({ hand, ...p }) => ({ ...p, handCount: hand.length })), hand: players.find(p => p.id === id)?.hand || [], deckCount: deck.length, pileCount: r.pile.length, lastPlay: lastPlay ? { player: lastPlay.player, count: lastPlay.cards.length, claim: lastPlay.claim, expires: lastPlay.expires } : undefined, charade: charade ? { actor: charade.actor,guesser:charade.guesser, ends: charade.ends, ...(id === charade.actor ? { prompt: charade.prompt } : {}) } : undefined, pile: r.rules.game === 'bluff' ? [] : r.pile }; }
 function tickInternal(r: Room) {
     if (r.phase !== 'playing'){if(r.busyUntil&&r.busyUntil<=Date.now()){r.busyUntil=0;return true;}return false;}
     if(tickRaid(r))return true;
     if(r.raid)return false;
-    if(tickDeep(r)||tickPool(r)||tickPuzzle(r)||tickJackaroo(r)||tickWerewolf(r)||tickBlackjack(r)||tickDarts(r)||tickPong(r))return true;
+    if(tickDeep(r)||tickChess(r)||tickPool(r)||tickPuzzle(r)||tickJackaroo(r)||tickWerewolf(r)||tickBlackjack(r)||tickDarts(r)||tickPong(r))return true;
     if(tickPoker(r))return true;
     if(tickScribble(r))return true;
     if(tickArcade(r)||tickTrivia(r))return true;
@@ -153,7 +154,7 @@ function actInternal(r: Room, id: string, a: Action): {
         p!.look=look;return;
     }
     if(handleAftermath(r,id,a)||handleCharades(r,id,a)||handlePeek(r,id,a))return;
-    if(handleDeep(r,id,a)||handlePool(r,id,a)||handlePuzzle(r,id,a)||handleJackaroo(r,id,a)||handleWerewolf(r,id,a)||handleBlackjack(r,id,a)||handleDarts(r,id,a)||handlePong(r,id,a)||handlePoker(r,id,a)||handleSolitaire(r,id,a)||handleScribble(r,id,a)||handleRpg(r,id,a))return;
+    if(handleDeep(r,id,a)||handleChess(r,id,a)||handlePool(r,id,a)||handlePuzzle(r,id,a)||handleJackaroo(r,id,a)||handleWerewolf(r,id,a)||handleBlackjack(r,id,a)||handleDarts(r,id,a)||handlePong(r,id,a)||handlePoker(r,id,a)||handleSolitaire(r,id,a)||handleScribble(r,id,a)||handleRpg(r,id,a))return;
     if(handleTrivia(r,p,a))return;
     if (a.type === 'endGame') {
         need(r.host === id && r.phase === 'playing', 'Only the host can end an active game.');
@@ -221,7 +222,7 @@ validateClub(r);
         need(r.host === id, 'Only the host can return to the lobby.');
         r.tradeOffers = []; r.clash = undefined; r.duel = undefined; r.busyUntil = 0;r.raid=undefined;
         abortPoker(r);abortBlackjack(r);r.poker=undefined;
-        r.arcade=undefined;r.jackaroo=undefined;r.trivia=undefined;r.werewolf=undefined;r.blackjack=undefined;r.darts=undefined;r.pong=undefined;
+        r.arcade=undefined;r.chess=undefined;r.jackaroo=undefined;r.trivia=undefined;r.werewolf=undefined;r.blackjack=undefined;r.darts=undefined;r.pong=undefined;
         r.phase = 'lobby';
         r.players.forEach(p => { p.hand = []; p.ready = false; });
         r.deck = [];
@@ -243,7 +244,7 @@ validateClub(r);
         return;
     }
     need(r.phase === 'playing', 'Start a game first.');
-    need(!['werewolf','blackjack','darts','beerpong'].includes(r.rules.game),'Use this game’s controls.');
+    need(!['chess','werewolf','blackjack','darts','beerpong'].includes(r.rules.game),'Use this game’s controls.');
     need(!r.solitaire||!['play','draw','collect','pass','peek'].includes(a.type),'Use the Solitaire tableau and stock controls.');
     if (a.type === 'challenge') {
         need(r.rules.game === 'bluff' && r.lastPlay, 'There is no play to challenge.');
@@ -531,7 +532,7 @@ function actPresented(r: Room, id: string, a: Action): { peek?: Card[] } | void 
 
     if(['endGame','restart','lobby'].includes(a.type))invalidateChaos(r);
     if(a.type==='scribbleStroke'||a.type==='soreLoserShot'||a.type.startsWith('charade')||r.rules.game==='charades'&&['guess','award','skip'].includes(a.type)||['peek','catch'].includes(a.type))return result;
-    if(['deep','pool','puzzle','jackaroo','trivia','poker','wolf','bj','dart','pong'].some(prefix=>a.type.startsWith(prefix)))return result;
+    if(['deep','chess','pool','puzzle','jackaroo','trivia','poker','wolf','bj','dart','pong'].some(prefix=>a.type.startsWith(prefix)))return result;
     if (['tradeOffer','tradeAccept','tradeReject','tradeCancel','box','allowTrump','punch'].includes(a.type)) return result;
     let kind = a.type === 'bid' && a.value === 0 && !allPassed ? 'bidPass' : a.type;
     const data: Record<string, unknown> = {};

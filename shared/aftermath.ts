@@ -5,6 +5,8 @@ export function resultUnits(r:Table):{players:string[];value:number}[]{
  if(r.rules.game==='beerpong'&&r.pong)return r.pong.teams.map((players,i)=>({players,value:r.pong!.winningTeam!==undefined?(r.pong!.winningTeam===i?1:0):r.pong!.cups[i].filter(Boolean).length}));
  if(r.rules.game==='werewolf'&&r.werewolf)return r.players.map(p=>({players:[p.id],value:p.score}));
  if(r.rules.game==='darts'&&r.darts)return r.players.map(p=>({players:[p.id],value:-r.darts!.remaining[p.id]}));
+ // Checkmate stings more than a resignation or a lost race against the clock.
+ if(r.rules.game==='chess'&&r.chess)return r.players.map(p=>({players:[p.id],value:r.chess!.result?.winner===p.id?(r.chess!.result.kind==='checkmate'?3:1):0}));
  if(r.rules.game==='jackaroo'&&r.jackaroo)return [0,1].map(team=>({players:r.players.filter((_,i)=>i%2===team).map(p=>p.id),value:r.jackaroo!.marbles.filter(m=>r.players.findIndex(p=>p.id===m.owner)%2===team&&m.pos>=JACK_HOME).length}));
  if(r.rules.game==='tarneeb')return r.teamScores.map((value,i)=>({value,players:r.players.filter((_,j)=>j%2===i).map(p=>p.id)}));
  if(r.rules.game==='charades')return r.charadeScores.map((value,i)=>({value,players:r.charadeTeams?.[i]||r.players.slice(i*2,i*2+2).map(p=>p.id)}));

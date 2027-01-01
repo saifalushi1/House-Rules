@@ -14,6 +14,7 @@ export function holdup(r:View):string|undefined{
  if(away.length)return`Waiting for ${names(away)} to come back`;
  if(x.game==='cards'&&x.cardLayout==='solitaire')return n>1?'Solitaire is for one. The others can watch':undefined;
  if(x.game==='pool'){if(x.poolVariant==='eight'&&n>2)return'8-ball is for one or two. Try 9-ball in Rules';if(x.poolVariant==='cutthroat'&&n!==3)return'Cutthroat needs exactly three players';return;}
+ if(x.game==='chess')return n>2?'Chess is for two. The others can pick “Watch instead” in the menu':n<2?'Invite a friend to play against':undefined;
  if(x.game==='cards'&&x.handSize*n>52*x.decks)return'Not enough cards for hands that big. Add a deck in Rules';
  if(x.game==='deepPicks'&&x.deepMode==='puffer'&&n<2)return'Puffer Showdown needs a second player';
  if(x.game==='tarneeb'||x.game==='jackaroo')return n!==4?`Needs exactly four players. ${n>4?`${n-4} too many`:`${4-n} to go`}`:undefined;

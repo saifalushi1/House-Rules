@@ -89,6 +89,35 @@ test('a guarded strike reflects damage and cooldown prevents a second hit',t=>{
  const [one,two]=a.people;one.x=two.x+60;
  const send=(id:string,key:string)=>act(r,id,{type:'arcInput',key,serial:a.serial,gameInstance:r.gameInstance});
  send('p1','alt');send('p0','act');send('p0','act');
+ assert.equal(one.hp,5);
+ for(let i=0;i<4;i++){now+=50;tickArcade(r);}
  assert.equal(one.hp,4);assert.equal(two.hp,5);
 });
 
+test('a roll leaves the hand only after the run-up, and dead centre leaves the corners',t=>{
+ let now=15000;t.mock.method(Date,'now',()=>now);
+ const r=setup('bowling',2),a=r.arcade!,balls=()=>a.pieces.filter(p=>p.type==='ball').length;
+ const roll=(id:string,y:number)=>act(r,id,{type:'arcInput',key:'aim',x:700,y,serial:a.serial,gameInstance:r.gameInstance});
+ now=a.start;roll('p0',240);roll('p1',255);
+ assert.equal(a.people[0].moves,1);assert.equal(balls(),0);
+ now+=400;tickArcade(r);assert.equal(balls(),0);
+ now+=150;tickArcade(r);assert.equal(balls(),2);
+ for(let i=0;i<50;i++){now+=50;tickArcade(r);}
+ assert.equal(a.people[0].points,8);assert.equal(a.people[1].points,15);assert.equal(a.people[1].note,'Strike!');
+});
+test('sweeping carries a stone farther',t=>{
+ let now=15000;t.mock.method(Date,'now',()=>now);
+ const end=(sweep:boolean)=>{
+  const r=setup('curling',2),a=r.arcade!,send=(key:string)=>act(r,'p0',{type:'arcInput',key,x:500,y:a.people[0].y,serial:a.serial,gameInstance:r.gameInstance});
+  now=a.start;send('aim');for(let i=0;i<70;i++){now+=50;if(sweep)send('act');tickArcade(r);}
+  return a.pieces[0].x;
+ };
+ const plain=end(false);assert.ok(Math.abs(plain-500)<8,'stops where it was aimed, got '+plain);assert.ok(end(true)>plain+40);
+});
+test('the bat meets the ball on time and a wild swing misses',t=>{
+ let now=15000;t.mock.method(Date,'now',()=>now);
+ const r=setup('derby',2),a=r.arcade!,send=(id:string)=>act(r,id,{type:'arcInput',key:'act',serial:a.serial,gameInstance:r.gameInstance});
+ now=a.start+1200;tickArcade(r);send('p1');
+ now=a.start+2150;tickArcade(r);send('p0');
+ assert.equal(a.people[0].points,5);assert.equal(a.people[1].points,0);assert.equal(a.people[1].note,'Miss');
+});

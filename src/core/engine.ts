@@ -33,14 +33,14 @@ export class Engine{
  /** Roots searched for interactive objects, in priority order. */
  pickRoots:THREE.Object3D[]=[];
  /** The active game may claim raw pointer input before picking. */
- raw?:{down?:(e:PointerEvent)=>Drag|boolean|void;move?:(e:PointerEvent)=>void;wheel?:(e:WheelEvent)=>boolean|void};
+ raw?:{down?:(e:PointerEvent)=>Drag|boolean|void;move?:(e:PointerEvent)=>void;wheel?:(e:WheelEvent)=>boolean|void;/** Right click. */menu?:()=>boolean|void};
  onTip?:(text:string|undefined,x:number,y:number)=>void;
  private frames=new Set<(dt:number,t:number)=>void>();private tweens:Tween[]=[];
  private shot:Shot={pos:[0,3,6],look:[0,1,0]};private cur={pos:new THREE.Vector3(0,3,8),look:new THREE.Vector3(0,1,0),fov:42};private orbit={yaw:0,pitch:0,zoom:1,ty:0,tp:0,tz:1};private shotKey='';private shakeAmount=0;private hovered?:Pick;private drag?:Drag;private camDrag?:{x:number;y:number;moved:boolean};private pressed?:{pick:Pick;hit:THREE.Intersection;x:number;y:number};
  quality:Quality='auto';private scale=1;private slow=0;private fast=0;private level:'high'|'medium'|'low'='medium';private hiddenAt=0;fps=60;
  constructor(public el:HTMLElement){
   const r=this.renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance',stencil:false});
-  r.shadowMap.enabled=true;r.shadowMap.type=THREE.PCFSoftShadowMap;r.toneMapping=THREE.NeutralToneMapping;r.outputColorSpace=THREE.SRGBColorSpace;el.append(r.domElement);
+  r.localClippingEnabled=true;r.shadowMap.enabled=true;r.shadowMap.type=THREE.PCFSoftShadowMap;r.toneMapping=THREE.NeutralToneMapping;r.outputColorSpace=THREE.SRGBColorSpace;el.append(r.domElement);
   const target=new THREE.WebGLRenderTarget(4,4,{type:THREE.HalfFloatType,samples:4});
   this.composer=new EffectComposer(r,target);this.composer.addPass(new RenderPass(this.scene,this.camera));
   this.bloom=new UnrealBloomPass(new THREE.Vector2(256,256),.42,.5,1.15);
@@ -52,7 +52,7 @@ export class Engine{
   const canvas=r.domElement;canvas.style.touchAction='none';
   new ResizeObserver(()=>this.resize()).observe(el);
   canvas.addEventListener('pointerdown',e=>this.down(e));window.addEventListener('pointermove',e=>this.move(e));window.addEventListener('pointerup',e=>this.up(e));window.addEventListener('pointercancel',()=>this.cancel());window.addEventListener('blur',()=>this.cancel());
-  canvas.addEventListener('contextmenu',e=>{e.preventDefault();const hit=this.pick();hit?.pick.menu?.(hit.hit,e as PointerEvent);});
+  canvas.addEventListener('contextmenu',e=>{e.preventDefault();this.aim(e);if(this.raw?.menu?.())return;const hit=this.pick();hit?.pick.menu?.(hit.hit,e as PointerEvent);});
   canvas.addEventListener('wheel',e=>{e.preventDefault();if(this.raw?.wheel?.(e))return;this.orbit.tz=clamp(this.orbit.tz*(1+Math.sign(e.deltaY)*.09),.5,1.7);},{passive:false});
   canvas.addEventListener('pointerleave',()=>{if(!this.drag)this.pointer.set(9,9);});
   try{this.quality=(localStorage.getItem('hr3d-quality') as Quality)||'auto';}catch{}
@@ -75,7 +75,7 @@ export class Engine{
  stopTweens(){this.tweens=[];}
  // --- camera ---------------------------------------------------------------
  /** Glide to a shot. Re-sending the same key keeps the player's own orbit. */
- look(key:string,shot:Shot,snap=false){if(key!==this.shotKey){this.shotKey=key;Object.assign(this.orbit,{ty:0,tp:0,tz:1});if(snap)Object.assign(this.orbit,{yaw:0,pitch:0,zoom:1});}this.shot=shot;if(snap){this.cur.pos.set(...shot.pos);this.cur.look.set(...shot.look);this.cur.fov=shot.fov??42;}}
+ look(key:string,shot:Shot,snap=false){if(key!==this.shotKey){this.shotKey=key;this.camDrag=undefined;Object.assign(this.orbit,{ty:0,tp:0,tz:1});if(snap)Object.assign(this.orbit,{yaw:0,pitch:0,zoom:1});}this.shot=shot;if(snap){this.cur.pos.set(...shot.pos);this.cur.look.set(...shot.look);this.cur.fov=shot.fov??42;}}
  shake(a:number){this.shakeAmount=Math.max(this.shakeAmount,a);}
  private frameCamera(dt:number){
   const s=this.shot,k=damp(s.k??3.4,dt),o=this.orbit;this.cur.pos.lerp(tmp.set(...s.pos),k);this.cur.look.lerp(tmp.set(...s.look),k);

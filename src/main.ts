@@ -3,6 +3,7 @@ import './ui/style.css';
 import * as THREE from 'three';
 import {backgrounds} from '../shared/expansion';
 import {defaults,games,type Game,type GameEvent,type Rules,type View} from '../shared/types';
+import {chessEnds} from '../shared/chess';
 import {validateRules} from '../shared/rules';
 import {Engine} from './core/engine';
 import {Fx} from './core/fx';
@@ -145,7 +146,7 @@ export class App{
   this.e.after(750,()=>w.spin(g=>{const m=games[g];this.sfx.play('win');this.fx.confetti([0,2.4,.4],90);this.hud.banner(m.name,{sub:`${m.players} players`,tone:'warm',ms:2100});for(const a of this.stage.actors.values())void a.char.play('cheer');this.e.after(2000,()=>{w.roll(false);this.wheel=undefined;this.stage.gazeAll(undefined);if(this.view)this.view.group.visible=true;const r=this.net.room;if(r?.phase==='lobby'){if(g===r.rules.game)this.show(r);else this.setRules({game:g});}this.setRoots();});}));
  }
  private finish(r:View){
-  const host=r.host===this.net.id;if(!r.events.some(e=>e.kind==='win'))this.won=r.gameInstance;this.hud.tray();this.hud.status({title:r.winner?`${r.winner} won`:r.endReason==='tableFlip'?'The table was flipped':r.endReason==='unsolved'?'Nobody found it':'Game stopped',sub:r.winner?runnersUp(r):'Nobody wins this one'});const flip:ActionButton[]=r.winner&&this.won===r.gameInstance?[{id:'look',label:this.podium.open?'Back to the table':'To the podium',icon:this.podium.open?'eye':'crown',onClick:()=>{if(this.podium.open)this.podium.stop();else this.podium.start(r);this.finish(r);}}]:[];
+  const host=r.host===this.net.id;if(!r.events.some(e=>e.kind==='win'))this.won=r.gameInstance;this.hud.tray();this.hud.status({title:r.winner?`${r.winner} won`:r.endReason==='tableFlip'?'The table was flipped':r.endReason==='unsolved'?'Nobody found it':r.endReason==='draw'?'It’s a draw':'Game stopped',sub:r.chess?.result?chessEnds[r.chess.result.kind]:r.winner?runnersUp(r):'Nobody wins this one'});const flip:ActionButton[]=r.winner&&this.won===r.gameInstance?[{id:'look',label:this.podium.open?'Back to the table':'To the podium',icon:this.podium.open?'eye':'crown',onClick:()=>{if(this.podium.open)this.podium.stop();else this.podium.start(r);this.finish(r);}}]:[];
   this.hud.actions(host?[{id:'again',label:'Play again',icon:'undo',tone:'main',key:'Enter',onClick:()=>this.net.send({type:'restart'})},{id:'back',label:'Pick another game',icon:'grid',onClick:()=>this.net.send({type:'lobby'})},...flip]:flip);this.hud.hint(host?undefined:'Waiting for the host');(this.view as GameView&{finished?:(r:View)=>void})?.finished?.(r);
  }
  private plates(r:View){const seen=new Set<string>();for(const p of r.players){seen.add(p.id);const v=this.view,play=r.phase==='playing',lobby=r.phase==='lobby';this.hud.plate(p.id,{name:p.name,color:v?.pieceColor(p)??p.color,host:r.host===p.id&&lobby,ready:lobby&&p.ready&&p.id!==r.host,offline:!p.connected,turn:play&&!!v?.isTurn(p),badge:r.phase!=='lobby'?v?.badge(p)?.replace(/^(-?1) pts\b/,'$1 pt'):undefined,mark:r.phase!=='lobby'?v?.mark(p):undefined});}for(const id of this.hud.plateIds())if(!seen.has(id))this.hud.plate(id);}

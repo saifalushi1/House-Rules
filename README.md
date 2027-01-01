@@ -1,6 +1,6 @@
 # House Rules
 
-A game night for you and your friends, in the browser. One person hosts, everyone else joins with a link. Cards, pool, darts, D&D, Wordle, sports and party games, all played in a 3D world by your own rules, with shared music, voice and video calls, spectators and chaos twists.
+A game night for you and your friends, in the browser. One person hosts, everyone else joins with a link. Cards, chess, pool, darts, D&D, Wordle, sports and party games, all played in a 3D world by your own rules, with shared music, voice and video calls, spectators and chaos twists.
 
 This is the 3D rebuild. It replaces the original version in this repository.
 
@@ -21,8 +21,24 @@ The original had the same rules, but you played it through panels: sliders for a
 | Screen | A small 3D view boxed in by panels | The whole window is the table; glass buttons float at the edges |
 | People | Simple seated figures | Characters with faces, moods and hand-made animations for every move |
 | Places | Seven backdrops | The same seven, each with its own residents, light, weather and sound |
-| Games | 19 | 37, with new sports and party games |
+| Games | 19 | 38, with chess and new sports and party games |
 | Pictures and sounds | Made in code | Still made in code: no downloaded models, textures or sounds |
+
+### The new sports and party games
+
+Everyone gets up from the table and plays with their own body. Your character takes the run-up, swings the club, climbs onto the hockey table and hauls on the rope.
+
+| | |
+| --- | --- |
+| ![Bowling: four players in their lanes, one letting go of the ball](docs/images/sports/bowling.jpg) **Bowling** | ![Mini golf: a player following through after a putt past the windmill](docs/images/sports/mini-golf.jpg) **Mini Golf** |
+| ![Air hockey: two teams leaning over the table with mallets](docs/images/sports/air-hockey.jpg) **Air Hockey** | ![Floor Is Lava: players on stone tiles above glowing lava](docs/images/sports/lava.jpg) **Floor Is Lava** |
+| ![Bumper Arena: four players sitting in bumper cars on a round stage](docs/images/sports/bumpers.jpg) **Bumper Arena** | ![Treasure Rush: players walking an island with a merchant's stall](docs/images/sports/treasure.jpg) **Treasure Rush** |
+
+### Chess
+
+Two players sit across a real board, with everyone else free to watch. The full rules are there: castling, en passant, promotion, check and checkmate, and every kind of draw. The host sets the time per player and the seconds added for each move, or turns the clock off.
+
+![Chess: one player leaning across the board to finish a move while the other watches](docs/images/chess.jpg)
 
 The last state of the original is kept in this repository's history at commit [`801d525`](https://github.com/saifalushi1/House-Rules/tree/801d525).
 
@@ -53,8 +69,20 @@ You touch the thing itself. There are no sliders and almost no panels.
 | Pool | Point to aim, press, pull the cue back, let go. Drag the white ball after a foul. Click a pocket to call it. Arrow keys nudge the aim. |
 | Darts, Shai Pong | Hold to raise your arm, wait for the ring to turn green, let go. *Classic timing* in Settings brings back the two-tap sweep. |
 | Bullshit and other card games | Cards are in your hand. Click to pick, or drag them onto the table. |
+| Chess | Drag a piece, or click it and then a lit square. Your character leans in, moves it, takes the captured piece off the board and presses the clock. Arrow keys and Enter work too. |
 | D&D tabletop | Click a piece and choose from the ring of actions around it. |
 | Wordle | Stand in front of the big wooden board and type on the floating keys, or on your own keyboard. |
+| Bowling, Mini Golf, Frisbee Golf, Curling | Press, pull back, let go. In curling, rub back and forth to sweep while the stone slides. |
+| Archery, Basketball Shootout | Point, hold to draw or jump, let go. |
+| Home Run Derby | Click when the ring closes on the plate. |
+| Table Tennis, Air Hockey | Your body follows the pointer. Click to smash in table tennis. |
+| Sword Fighting, One vs. Everyone | Hold to run, tap to strike. In sword fighting, right-click or tap yourself to block. |
+| Floor Is Lava, Color Panic, Bumper Arena | Hold to run or steer. Tap to boost your car. |
+| Coin Catch | Your player runs under the pointer with a basket. Click to shove. |
+| Bridge Builders, Tug of War | Click on the beat. Click a rival's bridge to bomb it, or yourself to hold up a shield. |
+| Treasure Rush | Click the stall's goods, a rival to raid, then the ridge or the river. |
+
+The sports and party games also work with WASD or the arrow keys and Space.
 
 Click any player for the ring of things you can do to them: peek, slap, challenge, throw a tomato. Click yourself for emotes.
 
@@ -75,7 +103,7 @@ Drag the background to look around and scroll to zoom.
 | `server/`, `shared/` | The rules engine and protocol, from the original |
 | `src/core/` | Rendering, camera, characters and their moves, cards, effects |
 | `src/world/` | The seven places, each with its own residents, light and sound |
-| `src/games/` | One file per game |
+| `src/games/` | One file per game; `sports/` holds the sets and moves of the sports and party games |
 | `src/ui/` | The frosted glass: status, buttons, rings, rules, music, chat, calls |
 | `src/audio/` | Every sound, synthesised |
 | `tests/` | The original rule tests plus tests for the new controls and worlds |
@@ -84,9 +112,10 @@ Drag the background to look around and scroll to zoom.
 
 ## What changed on the server
 
-Four small changes. No rule or score changed.
+Five small changes. The original games keep their rules and scores.
 
 1. **Hold-to-throw.** Darts and Shai Pong accept raise, lower and release. The server works out how much the hand was swaying, so a client cannot claim a perfect throw. The old two-tap messages still work.
 2. **Gestures.** Where people look, how they aim and which emote they use is passed to the others at the table. It never touches the game state.
 3. **Chat lines carry the speaker's id**, so words appear above the right head.
 4. **Faster start.** The Deep Picks word lists are prepared in less than half the time, with the same result.
+5. **Wind-ups.** In the sports games a ball leaves the hand, and a sword lands, at the moment the body gets there, so everyone sees the same throw. Sweeping in curling carries the stone farther.
