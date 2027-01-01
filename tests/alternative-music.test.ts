@@ -37,3 +37,10 @@ test('expired upstream audio URLs refresh through the configured API once, witho
  const server=createServer((req,res)=>{void musicHTTP(req,res);});await new Promise<void>(resolve=>server.listen(0,'127.0.0.1',resolve));t.after(()=>server.close());const base='http://127.0.0.1:'+(server.address() as any).port;
  const response=await fetch(base+musicPlaybackURL('RefreshVid1'));assert.equal(response.status,200);assert.equal((await response.arrayBuffer()).byteLength,2);assert.equal(detailCalls,2);assert.equal(streamCalls,2);
 });
+test('a music service that finds songs but cannot stream them hands over to YouTube’s own player',async t=>{
+ env(t,{MUSIC_PROVIDER:'invidious',MUSIC_API_URL:'http://locked-out.test',MUSIC_STREAM_ORIGINS:'',MUSIC_YOUTUBE_FALLBACK:undefined,YOUTUBE_API_KEY:undefined});let details=0;
+ t.mock.method(globalThis,'fetch',async(input:any)=>{const u=new URL(input);if(u.pathname==='/api/v1/search')return Response.json([inv('LockedOut01')]);if(u.origin==='https://www.youtube.com')return Response.json({title:'Pasted song',author_name:'Band'});details++;return Response.json({error:'Companion is starting.'},{status:500});});
+ await searchMusic('locked out');const track=await getMusicTrack('LockedOut01');assert.equal(track.title,'Original song');assert.equal(track.duration,120);assert.equal(track.source,'youtube');assert.equal(track.playbackUrl,undefined);
+ const [pasted]=await searchMusic('https://youtu.be/PastedSong1');assert.equal(pasted.title,'Pasted song');assert.equal(pasted.playbackUrl,undefined);assert.equal(details,1,'a service known to be locked out is not asked for every song');
+ env(t,{MUSIC_API_URL:'http://locked-out-2.test',MUSIC_YOUTUBE_FALLBACK:'off'});await assert.rejects(getMusicTrack('LockedOut01'),/unavailable or blocked/);
+});

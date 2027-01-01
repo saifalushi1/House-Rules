@@ -1,3 +1,4 @@
+import {readLook} from '../shared/appearance.js';
 import {startDeep,handleDeep,tickDeep,missDeep,deepView} from './deep-picks.js';
 import {initPool,handlePool,tickPool,skipPool,validatePoolPlayers} from './pool.js';
 import {initPuzzle,handlePuzzle,tickPuzzle,skipPuzzle,puzzleView} from './puzzles.js';
@@ -17,7 +18,9 @@ import {initSolitaire,solitaireView,handleSolitaire} from './solitaire.js';
 import {initScribble,scribbleView,handleScribble,tickScribble} from './scribble.js';
 import {initRpg,handleRpg} from './rpg.js';
 import {handleRaid,tickRaid} from './raid.js';
+import {waitingFor,watchSeats} from './away.js';
 import {chaosCardGain,initChaos,chaosWord,chaosBefore,chaosAfter,tickChaos,handleChaos,saveChaosAction,commitChaosAction,checkBanned,chaosGuard,invalidateChaos,chaosPenaltiesForAction,takeChaosForcedAction,chaosPenalty,withChaosForce} from './chaos.js';
+import {initArcade,handleArcade,tickArcade} from './arcade.js';
 import {handleTrivia,initializeTrivia,tickTrivia,triviaView} from "./trivia.js";
 import {charadePrompts} from "./charade-prompts.js";
 import { emit, handleInteraction, tickInteractions } from './interactions.js';
@@ -105,6 +108,7 @@ validateClub(r);
     if(r.rules.game==='scribble')initScribble(r);
     if(r.rules.game==='rpg')initRpg(r);
     r.tiles = Array.from({ length: 24 }, (_, i) => ({ name: i === 0 ? 'Home' : i % 6 === 0 ? 'Rest stop' : i % 5 === 0 ? 'Plot twist' : i % 7 === 0 ? 'Taxes' : ['Maple Lane', 'Moon Market', 'Cedar Grove', 'Sunset Row', 'King’s Court', 'Cloud Corner'][i % 6], type: i === 0 ? 'start' : i % 6 === 0 ? 'rest' : i % 5 === 0 ? 'event' : i % 7 === 0 ? 'tax' : 'property', price: 100 + Math.floor(i / 3) * 50, rent: 20 + Math.floor(i / 3) * 10 }));
+    initArcade(r);
     initChaos(r);
     note(r, `${r.players[0].name} opens the game. House rules are locked for this round.`);
 }
@@ -124,7 +128,7 @@ function tickInternal(r: Room) {
     if(tickDeep(r)||tickPool(r)||tickPuzzle(r)||tickJackaroo(r)||tickWerewolf(r)||tickBlackjack(r)||tickDarts(r)||tickPong(r))return true;
     if(tickPoker(r))return true;
     if(tickScribble(r))return true;
-    if(tickTrivia(r))return true;
+    if(tickArcade(r)||tickTrivia(r))return true;
     if(tickCharades(r))return true;
     let peekChanged=false;if(r.trickCollectUntil && r.trickCollectUntil<=Date.now()){r.trickCollectUntil=0;peekChanged=true;}for(const p of r.players){if(p.peekTarget&&!p.peekRevealed&&p.peekRevealsAt<=Date.now()&&p.peekingUntil>Date.now()){p.peekRevealed=true;p.peekingUntil=Date.now()+4000;peekChanged=true;}if(p.catchUntil && p.catchUntil<=Date.now()){p.catchUntil=0;peekChanged=true;}if(p.peekingUntil && p.peekingUntil<=Date.now()){p.peekingUntil=0;p.catchUntil=0;p.peekTarget=undefined;peekChanged=true;}}
     const interactionChanged = tickInteractions(r, commitTarneeb);
@@ -143,6 +147,11 @@ function actInternal(r: Room, id: string, a: Action): {
 } | void {
     const p = r.players.find(p => p.id === id);
     need(p, 'Join this room first.');
+    if(a.type==='appearance'){
+        need(r.phase==='lobby','Change your character in the lobby.');
+        const look=readLook(a.look);need(look,'Choose a valid character.');
+        p!.look=look;return;
+    }
     if(handleAftermath(r,id,a)||handleCharades(r,id,a)||handlePeek(r,id,a))return;
     if(handleDeep(r,id,a)||handlePool(r,id,a)||handlePuzzle(r,id,a)||handleJackaroo(r,id,a)||handleWerewolf(r,id,a)||handleBlackjack(r,id,a)||handleDarts(r,id,a)||handlePong(r,id,a)||handlePoker(r,id,a)||handleSolitaire(r,id,a)||handleScribble(r,id,a)||handleRpg(r,id,a))return;
     if(handleTrivia(r,p,a))return;
@@ -212,7 +221,7 @@ validateClub(r);
         need(r.host === id, 'Only the host can return to the lobby.');
         r.tradeOffers = []; r.clash = undefined; r.duel = undefined; r.busyUntil = 0;r.raid=undefined;
         abortPoker(r);abortBlackjack(r);r.poker=undefined;
-        r.jackaroo=undefined;r.trivia=undefined;r.werewolf=undefined;r.blackjack=undefined;r.darts=undefined;r.pong=undefined;
+        r.arcade=undefined;r.jackaroo=undefined;r.trivia=undefined;r.werewolf=undefined;r.blackjack=undefined;r.darts=undefined;r.pong=undefined;
         r.phase = 'lobby';
         r.players.forEach(p => { p.hand = []; p.ready = false; });
         r.deck = [];
@@ -230,7 +239,7 @@ validateClub(r);
     }
     if (a.type === 'chat') {if(r.phase==='playing'&&r.werewolf)need(r.werewolf.alive.includes(id)&&r.werewolf.phase!=='night','Only living players may chat during day or voting.');
         need(typeof a.text === 'string' && a.text.trim(), 'Write a message first.');
-        note(r, `${p.name}: ${a.text.trim().slice(0, 240)}`);
+        recordMessage(r, `${p.name}: ${a.text.trim().slice(0, 240)}`, id);
         return;
     }
     need(r.phase === 'playing', 'Start a game first.');
@@ -489,6 +498,7 @@ function actPresented(r: Room, id: string, a: Action): { peek?: Card[] } | void 
     const p = r.players.find(p => p.id === id);
     need(p&&p.connected,'Join this room first.');
     if(a.type==='kickSpectator'){need(r.host===id,'Only the host can remove spectators.');need(typeof a.target==='string'&&r.spectators?.some(s=>s.id===a.target),'Choose a spectator.');removeSpectator(r,String(a.target));return;}
+    if(handleArcade(r,id,a))return;
     if(handleRaid(r,id,a))return;
     need(!r.raid||!a.type.startsWith('chaos'),'Finish the challenge before using other chaos controls.');
     if(handleChaos(r,id,a)){finishEffects(r);return;}
@@ -573,6 +583,18 @@ function forceChaosActionInternal(r:Room,id:string){
  if(action){try{act(r,id,action);}catch{chaosPenalty(r,id,'Forced action unavailable');}}else chaosPenalty(r,id,'No legal forced action');
 }
 
+/** Plays the smallest legal step for someone who dropped out, so their friends are not stuck. */
+function stepForAway(r:Room){
+ const id=waitingFor(r),p=r.players.find(p=>p.id===id);if(!p)return false;const g=r.rules.game;p.connected=true;
+ try{withChaosForce(r,()=>{
+  if(g==='trivia'){if(r.trivia!.phase==='choose')act(r,p.id,{type:'triviaBegin',category:r.rules.triviaCategory});else if(r.trivia!.index+1<r.trivia!.total)act(r,p.id,{type:'triviaNext'});}
+  else if(g==='property'||g==='life')act(r,p.id,!r.rolled?{type:'roll'}:r.pendingLife?{type:'lifeChoice',choice:0}:{type:'endTurn'});
+  else if(g==='tarneeb'&&r.tarneebPhase==='handEnd')act(r,p.id,{type:'nextHand'});
+  else if(g==='bluff'){const before=chaosBefore(r);next(r);note(r,p.name+' is away and misses a turn.');chaosAfter(r,before,'hotSkip');}
+  else forceChaosActionInternal(r,p.id);
+ });return true;}catch{return false;}finally{p.connected=false;}
+}
+function tickSeats(r:Room){const host=watchSeats(r);if(host){r.host=host.id;note(r,host.name+' looks after the table now.');return true;}return stepForAway(r);}
 export function view(r:Room,id:string):View{return blackoutView(r,id,rawView(r,id),rawView);}
 export function act(r:Room,id:string,a:Action){const before=traceBlackout(r);try{if(a.type.startsWith('music'))return handleMusic(r,id,a);if(r.spectators?.some(s=>s.id===id)||a.type.startsWith('spectator'))return handleSpectator(r,id,a);return actPresented(r,id,a);}finally{recordBlackout(r,before,id,a.type==='chat');}}
-export function tick(r:Room){const before=traceBlackout(r);try{const musicChanged=tickMusic(r);return tickInternalChaos(r)||musicChanged;}finally{recordBlackout(r,before);}}
+export function tick(r:Room){const before=traceBlackout(r);try{const musicChanged=tickMusic(r);const seats=tickSeats(r);return tickInternalChaos(r)||seats||musicChanged;}finally{recordBlackout(r,before);}}

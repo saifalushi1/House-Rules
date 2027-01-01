@@ -1,0 +1,2 @@
+/* On a phone the cards in your hand are sized by screen width, so what floats above them is too. */
+@media (max-width:760px){.hud-bottom.above-hand.two-cards{bottom:calc(min(31vw,20vh) + 8px)}.hud-bottom.above-hand.two-rows{bottom:calc(min(57vw,38vh) + 8px)}}

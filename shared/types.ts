@@ -1,3 +1,4 @@
+import {sportGames,type Sport,type Arcade} from './arcade.js';
 import type {DeepState,DeepMode} from './deep-picks.js';
 import type {PoolState,PoolVariant} from './pool.js';
 import type {PuzzleState,PuzzleView} from './puzzles.js';
@@ -8,7 +9,7 @@ import type {SolitaireState,SolitaireView,ScribbleState,ScribbleView,RpgState,Ra
 import type {ChaosState} from './chaos.js';
 import type {TriviaState,TriviaView} from "./trivia.js";
 import type {CharadeCategory} from "./charades.js";
-export type Game = 'deepPicks' | 'pool' | 'sudoku' | 'wordle' | 'jackaroo' | 'bluff' | 'tarneeb' | 'cards' | 'charades' | 'trivia' | 'property' | 'life' | 'scribble' | 'rpg' | 'poker' | 'werewolf' | 'blackjack' | 'darts' | 'beerpong';
+export type Game = Sport | 'deepPicks' | 'pool' | 'sudoku' | 'wordle' | 'jackaroo' | 'bluff' | 'tarneeb' | 'cards' | 'charades' | 'trivia' | 'property' | 'life' | 'scribble' | 'rpg' | 'poker' | 'werewolf' | 'blackjack' | 'darts' | 'beerpong';
 export type Suit = '♠' | '♥' | '♦' | '♣';
 export interface Card {
     id: string;
@@ -20,9 +21,11 @@ export interface Rules {
     deepSeconds: number;
     deepRounds: number;
     deepLives: number;
+    /** Showdown: times round the table before the category changes. */
+    deepLaps: number;
  poolVariant:PoolVariant;poolRace:number;poolSeconds:number;poolCallPocket:boolean;poolCutRestore:boolean;
  puzzleSeconds:number;sudokuDifficulty:'easy'|'medium'|'hard';sudokuMinutes:number;wordleRounds:number;
- jackarooSeconds:number;jackarooSplitSeven:boolean;jackarooFiveAny:boolean;jackarooTenBurn:boolean;jackarooKingSweep:boolean;jackarooProtectedStart:boolean;
+ jackarooSeconds:number;/** Rounds without a marble out before any card may be burned to bring one out; 0 switches it off. */jackarooStuckRounds:number;jackarooSplitSeven:boolean;jackarooFiveAny:boolean;jackarooTenBurn:boolean;jackarooKingSweep:boolean;jackarooProtectedStart:boolean;
 wolfCount:number;wolfNightSeconds:number;wolfDaySeconds:number;wolfVoteSeconds:number;wolfSeer:boolean;wolfDoctor:boolean;wolfReveal:boolean;wolfRepeatSave:boolean;
 blackjackDecks:number;blackjackSeconds:number;blackjackRounds:number;blackjackMin:number;blackjackMax:number;blackjackHitSoft17:boolean;
 dartsAimSpeed:number;pongAimSpeed:number;aimSeconds:number;aimRounds:number;dartsStart:number;dartsDoubleOut:boolean;pongCups:number;pongRedemption:boolean;pongBallsBack:boolean;
@@ -63,10 +66,10 @@ dartsAimSpeed:number;pongAimSpeed:number;aimSeconds:number;aimRounds:number;dart
     salary: number;
     rentMultiplier: number;
     freeParking: boolean;
-    roundLimit: number;
+    arcadeRounds:number;roundLimit: number;
     customNotes: string;
 }
-export const defaults: Rules = {deepMode:'points',deepSeconds:15,deepRounds:5,deepLives:2,poolVariant:'eight',poolRace:1,poolSeconds:60,poolCallPocket:true,poolCutRestore:true,puzzleSeconds:45,sudokuDifficulty:'easy',sudokuMinutes:10,wordleRounds:3,jackarooSeconds:40,jackarooSplitSeven:true,jackarooFiveAny:true,jackarooTenBurn:true,jackarooKingSweep:true,jackarooProtectedStart:true,wolfCount:1,wolfNightSeconds:30,wolfDaySeconds:60,wolfVoteSeconds:30,wolfSeer:true,wolfDoctor:true,wolfReveal:true,wolfRepeatSave:false,blackjackDecks:4,blackjackSeconds:30,blackjackRounds:5,blackjackMin:10,blackjackMax:500,blackjackHitSoft17:false,dartsAimSpeed:1,pongAimSpeed:1,aimSeconds:20,aimRounds:20,dartsStart:301,dartsDoubleOut:false,pongCups:6,pongRedemption:true,pongBallsBack:true,triviaFormat:'typed',triviaDifficulty:'easy',charadeRounds:1,rooftopAntics:true,soreLoser:true,pokerStack:1000,pokerSmallBlind:5,pokerBigBlind:10,pokerSeconds:45,pokerHands:0,triviaHostMode:'master',triviaCategory:'general',cardLayout:'free',scribbleSeconds:60,scribbleRounds:2,rpgMap:'crypt',chaosRaid:false,"chaosHotOutcome":"random","chaosHotPotato":false,"chaosSeatRoulette":false,"chaosCyclone":false,"chaosDouble":false,"chaosDie":false,"chaosTableFlip":false,"chaosBlackout":false,"chaosRobin":false,"chaosBanned":false,"chaosDare":false,"chaosWarp":false,"chaosHotSeconds":30,"chaosMinSeconds":5,"chaosShrinkSeconds":2,"chaosSeatEvery":3,"chaosRandomPercent":20,chaosDoublePercent:20,"chaosHandsTravel":true,"chaosDirection":"left","chaosCycloneTrigger":"round","chaosFlipMode":"order","chaosWords":"yes\nno\nokay\nliterally\nactually","chaosDares":"Speak like a pirate until your next turn\nDo a dramatic victory pose\nNarrate your next move like a sports commentator", allowTrading: true, tradeSlaps: true, boxingDuels: true, game: 'bluff', background: 'forest', camera: 'third', maxPlayers: 8, allowPeeking: false, catchPeeking: true, penalty: 'Speak like a pirate until your next turn', decks: 1, handSize: 7, followSuit: true, targetScore: 31, challengeSeconds: 12, reverseTurns: false, triviaQuestions: 10, triviaSeconds: 30, triviaMode: "ffa", charadeMatchSeconds: 300, charadeCategory: "animals", charadeSeconds: 120, allowSkipping: true, skipPenalty: 0, charadePrompts: '', startingCash: 1500, salary: 200, rentMultiplier: 1, freeParking: true, roundLimit: 15, customNotes: '' };
+export const defaults: Rules = {deepMode:'points',deepSeconds:15,deepRounds:5,deepLives:2,deepLaps:2,poolVariant:'eight',poolRace:1,poolSeconds:60,poolCallPocket:true,poolCutRestore:true,puzzleSeconds:45,sudokuDifficulty:'easy',sudokuMinutes:10,wordleRounds:3,jackarooSeconds:40,jackarooStuckRounds:3,jackarooSplitSeven:true,jackarooFiveAny:true,jackarooTenBurn:true,jackarooKingSweep:true,jackarooProtectedStart:true,wolfCount:1,wolfNightSeconds:30,wolfDaySeconds:60,wolfVoteSeconds:30,wolfSeer:true,wolfDoctor:true,wolfReveal:true,wolfRepeatSave:false,blackjackDecks:4,blackjackSeconds:30,blackjackRounds:5,blackjackMin:10,blackjackMax:500,blackjackHitSoft17:false,dartsAimSpeed:1,pongAimSpeed:1,aimSeconds:20,aimRounds:20,dartsStart:301,dartsDoubleOut:false,pongCups:6,pongRedemption:true,pongBallsBack:true,triviaFormat:'typed',triviaDifficulty:'easy',charadeRounds:1,rooftopAntics:true,soreLoser:true,pokerStack:1000,pokerSmallBlind:5,pokerBigBlind:10,pokerSeconds:45,pokerHands:0,triviaHostMode:'master',triviaCategory:'general',cardLayout:'free',scribbleSeconds:60,scribbleRounds:2,rpgMap:'crypt',chaosRaid:false,"chaosHotOutcome":"random","chaosHotPotato":false,"chaosSeatRoulette":false,"chaosCyclone":false,"chaosDouble":false,"chaosDie":false,"chaosTableFlip":false,"chaosBlackout":false,"chaosRobin":false,"chaosBanned":false,"chaosDare":false,"chaosWarp":false,"chaosHotSeconds":30,"chaosMinSeconds":5,"chaosShrinkSeconds":2,"chaosSeatEvery":3,"chaosRandomPercent":20,chaosDoublePercent:20,"chaosHandsTravel":true,"chaosDirection":"left","chaosCycloneTrigger":"round","chaosFlipMode":"order","chaosWords":"yes\nno\nokay\nliterally\nactually","chaosDares":"Speak like a pirate until your next turn\nDo a dramatic victory pose\nNarrate your next move like a sports commentator", allowTrading: true, tradeSlaps: true, boxingDuels: true, game: 'bluff', background: 'forest', camera: 'third', maxPlayers: 8, allowPeeking: false, catchPeeking: true, penalty: 'Speak like a pirate until your next turn', decks: 1, handSize: 7, followSuit: true, targetScore: 31, challengeSeconds: 12, reverseTurns: false, triviaQuestions: 10, triviaSeconds: 30, triviaMode: "ffa", charadeMatchSeconds: 300, charadeCategory: "animals", charadeSeconds: 120, allowSkipping: true, skipPenalty: 0, charadePrompts: '', startingCash: 1500, salary: 200, rentMultiplier: 1, freeParking: true, arcadeRounds:3,roundLimit: 15, customNotes: '' };
 export const games: Record<Game, {
     name: string;
     category: string;
@@ -82,6 +85,7 @@ export const games: Record<Game, {
     werewolf:{name:'Werewolf / Mafia',category:'PARTY',description:'Secret roles. Quiet nights. Very loud accusations.',icon:'☾',players:'4–8'},
     blackjack:{name:'Blackjack',category:'CARDS',description:'Face the dealer. Hit, stand, double or split a pair.',icon:'♣',players:'1–8'},
     darts:{name:'Darts',category:'TABLETOP',description:'Aim. Time your release. Race from 301 or 501 to zero.',icon:'◎',players:'1–8'},
+    ...sportGames,
     beerpong:{name:'Shai Pong',category:'PARTY',description:'Two teams, a row of cups, and one perfect shot.',icon:'◡',players:'2, 4, 6, 8'},
     poker:{name:'Poker',category:'CARDS',description:'Texas Hold’em. Read the room. Bet, bluff, and chase the pot.',icon:'♠',players:'2–8'},
     scribble:{name:'Scribble',category:'PARTY',description:'Draw a secret word. Guess your friends’ doodles.',icon:'✎',players:'2–8'},
@@ -95,6 +99,7 @@ export const games: Record<Game, {
     life: { name: 'The Game of Life', category: 'TABLETOP', description: 'Choose your path, chase a career, and see where life takes you.', icon: '⚑', players: '2–8' }
 };
 export interface Player {
+    look?:import('./appearance.js').Look;
     id: string;
     name: string;
     connected: boolean;
@@ -122,6 +127,7 @@ export interface Tile {
     owner?: string;
 }
 export interface Room {
+    arcade?:Arcade;
  deep?:DeepState;
  pool?:PoolState;
  puzzle?:PuzzleState;
@@ -130,7 +136,7 @@ export interface Room {
  jackaroo?:JackarooState;
  werewolf?:WerewolfState;blackjack?:BlackjackState;darts?:DartsState;pong?:PongState;
     charadeTeams?:string[][];charadeSession?:{order:string[];index:number;turnEnds:number};
-    retaliated:string[];finishEffectsDone:boolean;endReason?:'tableFlip';
+    retaliated:string[];finishEffectsDone:boolean;endReason?:'tableFlip'|'unsolved';
     poker?:PokerState;
     solitaire?:SolitaireState; scribble?:ScribbleState; rpg?:RpgState; rpgDm?:string; raid?:Raid;
     chaos?:ChaosState;
@@ -250,4 +256,4 @@ export interface GameEvent { id: number; kind: string; at: number; actor?: strin
 export interface TradeOffer { id: string; from: string; to: string; giveCash: number; wantCash: number; giveTiles: number[]; wantTiles: number[]; expires: number }
 export interface TrumpClash { acePlayer: string; trumpPlayer: string; card: Card; expires: number }
 export interface BoxingDuel { acePlayer: string; trumpPlayer: string; card: Card; round: number; score: [number, number]; ends: number; choices: Record<string, BoxingMove> }
-export interface TableMessage { id: number; at: number; text: string }
+export interface TableMessage { id: number; at: number; text: string; /** Set on real chat, so table events are never mistaken for speech. */ by?: string }

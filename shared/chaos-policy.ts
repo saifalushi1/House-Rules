@@ -1,7 +1,9 @@
+import {isSport} from './arcade.js';
 import type {Rules} from './types.js';
 import type {ChaosState,ChaosToggle} from './chaos.js';
 type Context=Pick<Rules,'game'|'cardLayout'|'triviaMode'|'triviaHostMode'> & Partial<Pick<Rules,'deepMode'>>;
 export function chaosUnavailable(key:ChaosToggle,r:Context,count?:number):string|undefined{
+ if(isSport(r.game))return 'Simultaneous challenges use shared timers and their own scoring.';
  if(r.game==='deepPicks'){
   if(key==='chaosBlackout')return 'Keep category prompts and used answers visible to every player.';
   if(key==='chaosWarp')return 'An answer revealed to the table cannot become unknown again.';

@@ -1,0 +1,28 @@
+import type {Game,Rules} from '../../shared/types';
+import {ArcadeView} from './arcade';
+import {isSport} from '../../shared/arcade';
+import {BluffView} from './bluff';
+import {PoolView} from './pool';
+import {DartsView} from './darts';
+import {PongView} from './pong';
+import {CardsView} from './cards';
+import {SolitaireView} from './solitaire';
+import {PokerView} from './poker';
+import {BlackjackView} from './blackjack';
+import {TarneebView} from './tarneeb';
+import {JackarooView} from './jackaroo';
+import {PropertyView} from './property';
+import {LifeView} from './life';
+import {RpgView} from './rpg';
+import type {GameView,Table} from './base';
+import {WordleView} from './wordle';
+import {ScribbleView} from './scribble';
+import {SudokuView} from './sudoku';
+import {TriviaView} from './trivia';
+import {DeepView} from './deep';
+import {CharadesView} from './charades';
+import {WerewolfView} from './werewolf';
+type Make=new(t:Table)=>GameView;
+const views:Partial<Record<Game,Make>>={jackaroo:JackarooView,property:PropertyView,life:LifeView,rpg:RpgView,bluff:BluffView,tarneeb:TarneebView,cards:CardsView,poker:PokerView,blackjack:BlackjackView,pool:PoolView,darts:DartsView,beerpong:PongView};
+Object.assign(views,{wordle:WordleView,scribble:ScribbleView,sudoku:SudokuView,trivia:TriviaView,deepPicks:DeepView,charades:CharadesView,werewolf:WerewolfView});
+export function makeGame(t:Table,r:Rules):GameView{if(isSport(r.game))return new ArcadeView(t,r.game);return new(r.game==='cards'&&r.cardLayout==='solitaire'?SolitaireView:views[r.game]??BluffView)(t);}

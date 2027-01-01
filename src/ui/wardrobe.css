@@ -1,0 +1,13 @@
+.wardrobe{display:grid;grid-template-columns: minmax(180px, .82fr) 1fr;gap:22px;align-items:start}
+.wardrobe-stage{position:sticky;top:0;display:grid;gap:10px;justify-items:center;background:#323755;border-radius:20px;overflow:hidden;padding-bottom:12px}
+.wardrobe-stage canvas{display:block;width:100%;max-height:43vh;object-fit:contain;cursor:grab;touch-action:none}
+.wardrobe-stage canvas:active{cursor:grabbing}
+.wardrobe-options label{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;border-bottom:1px solid #ffffff21;font-size:14px}
+.wardrobe-options select,.wardrobe-options input{width:46%;padding:5px;accent-color:#ffc75a;cursor:pointer}
+.wardrobe-options select,.wardrobe-options input[type=color]{border-radius:9px;background:#292f4e;border:1px solid #ffffff42;color:white;min-height:34px}
+.wardrobe-actions{position:static;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:10px 0;background:#222841;border-radius:17px;margin-top:12px}
+@media(max-width:620px){.wardrobe{grid-template-columns:1fr;gap:6px}.wardrobe-stage{z-index:1;gap:0;padding:4px}.wardrobe-stage canvas{height:22dvh}.wardrobe-actions button{padding:8px 10px;font-size:13px}}
+
+
+.sheet>.wardrobe-actions{margin:0 10px 10px;flex-shrink:0}
+@media(max-height:560px){.wardrobe-stage{position:static}.wardrobe-stage canvas{height:28vh}.wardrobe{grid-template-columns:1fr 1fr}}

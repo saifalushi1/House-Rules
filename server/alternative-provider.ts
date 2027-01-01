@@ -2,9 +2,14 @@ import type {MusicTrack} from '../shared/music.js';import {youtubeId} from './yo
 type Details={track:MusicTrack;url:string;mime:string};
 const tracks=new Map<string,{at:number;details:Details}>(),searches=new Map<string,{at:number;tracks:MusicTrack[]}>(),pending=new Map<string,Promise<Details>>();
 const valid=(id:unknown):id is string=>typeof id==='string'&&/^[\w-]{11}$/.test(id);
-function unavailable(){return Error('The configured music instance is unavailable or blocked upstream. Try again later or ask the host to check it.');}
-async function request(route:string,params:Record<string,string>={}){const c=musicConfig();if(!c.base)throw Error('Configure a Piped or Invidious instance.');const u=new URL(route,c.base);for(const [k,v] of Object.entries(params))u.searchParams.set(k,v);
- try{const res=await fetch(u,{signal:AbortSignal.timeout(10000),redirect:'error'});if(!res.ok)throw Error();const data=await res.json();if(data?.error)throw Error();return data;}catch{throw unavailable();}
+/** The music service itself failed, as opposed to one song being unsuitable. */
+export class MusicServiceError extends Error{}
+function unavailable(slow=false){return new MusicServiceError(slow?'The music service is taking too long to answer. Try again in a moment.':'The configured music instance is unavailable or blocked upstream. Try again later or ask the host to check it.');}
+const known=new Map<string,MusicTrack>();
+/** Title and length of a song that was found by search, for when only its stream is out of reach. */
+export const searchedTrack=(id:string)=>known.get(musicConfigKey()+':'+id);
+async function request(route:string,params:Record<string,string>={},wait=10000){const c=musicConfig();if(!c.base)throw Error('Configure a Piped or Invidious instance.');const u=new URL(route,c.base);for(const [k,v] of Object.entries(params))u.searchParams.set(k,v);
+ try{const res=await fetch(u,{signal:AbortSignal.timeout(wait),redirect:'error'});if(!res.ok)throw Error();const data=await res.json();if(data?.error)throw Error();return data;}catch(e){throw unavailable((e as Error)?.name==='TimeoutError');}
 }
 export function normalizeAlternativeTrack(t:any,provider:'invidious'|'piped'):MusicTrack|undefined{
  const id=provider==='invidious'?t?.videoId:youtubeId('https://www.youtube.com'+String(t?.url||'')),duration=Number(provider==='invidious'?t?.lengthSeconds:t?.duration);
@@ -12,12 +17,12 @@ export function normalizeAlternativeTrack(t:any,provider:'invidious'|'piped'):Mu
  return{id,title:t.title.trim().slice(0,180),artist:String(provider==='invidious'?t.author||'Unknown artist':t.uploaderName||t.uploader||'Unknown artist').slice(0,100),duration:Math.ceil(duration),permalink:'https://www.youtube.com/watch?v='+id,source:provider,playbackUrl:musicPlaybackURL(id)};
 }
 export async function searchAlternative(query:string){
- const c=musicConfig();if(c.provider==='youtube')throw Error('Configure a Piped or Invidious instance.');const id=youtubeId(query);if(id)return[(await alternativeDetails(id)).track];
+ const c=musicConfig();if(c.provider==='youtube')throw Error('Configure a Piped or Invidious instance.');
  if(/^https?:\/\//i.test(query.trim()))throw Error('Paste a YouTube video link, or enter a song or artist.');
  const key=musicConfigKey()+':'+query.trim().toLowerCase(),cached=searches.get(key);if(cached&&Date.now()-cached.at<60000)return cached.tracks;
- const data=c.provider==='invidious'?await request('api/v1/search',{q:query,type:'video',sort:'relevance'}):await request('search',{q:query,filter:'music_songs'});
+ const data=c.provider==='invidious'?await request('api/v1/search',{q:query,type:'video',sort:'relevance'},25000):await request('search',{q:query,filter:'music_songs'},25000);
  const list=c.provider==='invidious'?data:data.items;if(!Array.isArray(list))throw Error('The music instance returned invalid search results.');
- const result:MusicTrack[]=[],seen=new Set<string>();for(const raw of list){const track=normalizeAlternativeTrack(raw,c.provider);if(track&&!seen.has(track.id)){seen.add(track.id);result.push(track);}if(result.length===20)break;}
+ const result:MusicTrack[]=[],seen=new Set<string>();for(const raw of list){const track=normalizeAlternativeTrack(raw,c.provider);if(track&&!seen.has(track.id)){seen.add(track.id);result.push(track);if(known.size>=1000)known.delete(known.keys().next().value!);known.set(musicConfigKey()+':'+track.id,track);}if(result.length===20)break;}
  if(searches.size>=100)searches.delete(searches.keys().next().value!);searches.set(key,{at:Date.now(),tracks:result});return result;
 }
 export async function alternativeDetails(id:string,refresh=false):Promise<Details>{

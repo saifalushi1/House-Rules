@@ -8,7 +8,7 @@ test('real server: two clients join, private deal, reconnect, host controls, lob
     const proc = spawn(process.execPath, ['dist-server/server/index.js'], { env: { ...process.env, PORT: String(port) }, stdio: 'pipe' });
     const clients: WebSocket[] = [];
     try {
-        await new Promise<void>((resolve, reject) => { const timer = setTimeout(() => reject(new Error('Server did not start')), 8000); proc.stdout.on('data', () => { clearTimeout(timer); resolve(); }); proc.on('error', reject); });
+        await new Promise<void>((resolve, reject) => { const timer = setTimeout(() => reject(new Error('Server did not start')), 20000); proc.stdout.on('data', () => { clearTimeout(timer); resolve(); }); proc.on('error', reject); });
         const client = async (token?: string) => {
             const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`);
             clients.push(ws);

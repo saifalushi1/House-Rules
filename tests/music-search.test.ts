@@ -1,4 +1,4 @@
-import {test,type TestContext} from 'node:test';import assert from 'node:assert/strict';import {LiveMusicSearch} from '../src/music-search.js';
+import {test,type TestContext} from 'node:test';import assert from 'node:assert/strict';import {LiveMusicSearch} from '../src/media/music-search.js';
 const track={id:'MusicTest01',title:'Song',artist:'Artist',duration:90,permalink:'https://www.youtube.com/watch?v=MusicTest01'};
 function setup(t:TestContext){t.mock.timers.enable({apis:['setTimeout','Date'],now:100000});const sent:{query:string;request:string}[]=[],events:any[]=[];const search=new LiveMusicSearch((query,request)=>sent.push({query,request}),event=>events.push(event));search.setEnabled(true);return{search,sent,events,tick:(ms:number)=>t.mock.timers.tick(ms)};}
 test('typing debounces to one search for the latest text after two characters',t=>{const {search,sent,tick}=setup(t);search.change('a');tick(1000);assert.equal(sent.length,0);search.change('ar');tick(200);search.change('arctic');tick(349);assert.equal(sent.length,0);tick(1);assert.deepEqual(sent.map(s=>s.query),['arctic']);search.receive(sent[0].request,[track]);});

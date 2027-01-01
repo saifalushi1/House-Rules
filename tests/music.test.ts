@@ -1,7 +1,7 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';
 import {makeRoom,player,start,act,tick,view} from '../server/engine.js';import {addSpectator} from '../server/spectators.js';
 import {queueMusic,tickMusic} from '../server/music.js';import {normalizeMusicTrack,searchMusic,getMusicTrack} from '../server/music-provider.js';import {musicPosition,musicVideo,type MusicTrack} from '../shared/music.js';
-import {MusicPlayback,musicVolume} from '../src/music-playback.js';
+import {MusicPlayback,musicVolume} from '../src/media/music-playback.js';
 process.env.MUSIC_PROVIDER='youtube';
 const song=(id='ABC'):MusicTrack=>({id,title:'Song '+id,artist:'Artist',duration:60,permalink:'https://audius.co/artist/'+id});
 function room(){const r=makeRoom('MUSIC','p0');r.players=[player('p0','Host',0),player('p1','Guest',1)];return r;}
@@ -55,3 +55,4 @@ test('native YouTube transport and ended events request server changes instead o
  a.media.events.get('ended')!();a.media.events.get('ended')!();assert.equal(sent.filter(a=>a[0]==='musicEnded').length,1);
  a.media.events.get('blocked')!();assert.equal(a.player.blocked,true);assert.equal(r.music!.playing,true);
 });
+test('a relay stream that breaks continues in YouTube’s player once, at the same moment',async t=>{let now=100000;t.mock.method(Date,'now',()=>now);const r=room();queueMusic(r,'p0',{...song('RelayTest01'),playbackUrl:'/music/stream/RelayTest01?x'});const a=playback();a.player.update(view(r,'p1'));assert.equal(a.media.src,'/music/stream/RelayTest01?x');assert.equal(a.player.embedded,false);now+=20000;a.media.events.get('error')!();await Promise.resolve();assert.equal(a.media.src,musicVideo('RelayTest01'));assert.equal(a.media.currentTime,20);assert.equal(a.player.embedded,true);assert.equal(a.player.problem,'');a.media.events.get('error')!();assert.match(a.player.problem,/could not play/);});

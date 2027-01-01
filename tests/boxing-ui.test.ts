@@ -1,7 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {makeRoom,act,player,start,view,tick} from '../server/engine.js';
-import {ringside,moveCards} from '../src/boxing-ui.js';
 import {defaults} from '../shared/types.js';
 
 function bout(){
@@ -13,29 +12,18 @@ function bout(){
  act(r,'b',{type:'raidAccept'});
  return r;
 }
-test('both fighters get three move cards, viewers only see the score',()=>{
+test('a chosen move stays secret until both fighters have locked in',()=>{
  const r=bout();
- for(const id of ['a','b']){
-   const html=ringside(view(r,id),id);
-   assert.equal(html.match(/data-raid-move=/g)?.length,3);
-   assert.equal(html.match(/disabled/g)?.length,3);
-   assert.doesNotMatch(html,/<Maya>/);
- }
- assert.doesNotMatch(ringside(view(r,'c'),'c'),/data-raid-move/);
- assert.equal(moveCards(false,true,false).match(/data-boxing=/g)?.length,3);
-});
-test('private selection, simultaneous reveal and round changes',()=>{
- const r=bout();
+ assert.equal(view(r,'c').raid!.phase,'ready');
  r.raid!.ends=1;tick(r);
  act(r,'a',{type:'raidMove',move:'hook'});
- assert.match(ringside(view(r,'a'),'a','hook'),/aria-pressed="true"/);
- const other=view(r,'b');
- assert.equal('choices' in other.raid!,false);
- assert.doesNotMatch(ringside(other,'b'),/aria-pressed="true"|disabled/);
+ for(const id of ['b','c']){const raid=view(r,id).raid!;assert.equal('choices' in raid,false);assert.ok(!JSON.stringify(raid).includes('hook'));}
+ assert.throws(()=>act(r,'c',{type:'raidMove',move:'jab'}));
  act(r,'b',{type:'raidMove',move:'block'});
- const reveal=ringside(view(r,'c'),'c');
- assert.match(reveal,/a wins the round/);
- assert.doesNotMatch(reveal,/data-raid-move/);
+ const reveal=view(r,'c').raid!;
+ assert.equal(reveal.phase,'reveal');
+ assert.deepEqual({...reveal.lastBeat,at:0},{a:'hook',b:'block',winner:0,at:0});
+ assert.deepEqual(reveal.wins,[1,0]);
  r.raid!.ends=1;tick(r);
- assert.match(ringside(view(r,'a'),'a'),/ROUND 2/);
+ assert.equal(view(r,'a').raid!.round,2);
 });

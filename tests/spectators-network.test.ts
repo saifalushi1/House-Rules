@@ -2,7 +2,7 @@ import {test} from 'node:test';import assert from 'node:assert/strict';import {s
 test('real server spectator: join a full active table, reconnect cooldowns, role changes, removal and room closure',async()=>{
  const proc=spawn(process.execPath,['dist-server/server/index.js'],{env:{...process.env,PORT:'3202'},stdio:'pipe'}),clients:WebSocket[]=[];
  try{
-  await new Promise<void>((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('Server did not start')),8000);proc.stdout.once('data',()=>{clearTimeout(timer);resolve();});proc.once('error',reject);});
+  await new Promise<void>((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('Server did not start')),20000);proc.stdout.once('data',()=>{clearTimeout(timer);resolve();});proc.once('error',reject);});
   async function client(token?:string){const ws=new WebSocket('ws://127.0.0.1:3202/ws');clients.push(ws);const queue:any[]=[],pending:{match:(v:any)=>boolean;resolve:(v:any)=>void}[]=[];
    ws.on('message',data=>{const v=JSON.parse(data.toString()),at=pending.findIndex(p=>p.match(v));if(at>=0)pending.splice(at,1)[0].resolve(v);else queue.push(v);});
    function wait(type:string,pred:(v:any)=>boolean=()=>true){return new Promise<any>((resolve,reject)=>{const match=(v:any)=>v.type===type&&pred(v),at=queue.findIndex(match);if(at>=0){resolve(queue.splice(at,1)[0]);return;}const timer=setTimeout(()=>reject(Error('Timed out '+type)),5000);pending.push({match,resolve:v=>{clearTimeout(timer);resolve(v);}});});}

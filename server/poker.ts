@@ -1,3 +1,4 @@
+import {isAway} from './away.js';
 import {randomInt} from 'node:crypto';
 import type {Action,Card,Room,Suit} from '../shared/types.js';
 import {compareHands,evaluateHand,handLabel,type PokerSeat,type PokerView} from '../shared/poker.js';
@@ -74,7 +75,7 @@ export function handlePoker(r:Room,id:string,a:Action){
   if(!a.type.startsWith('poker'))return false;
   need(r.rules.game==='poker'&&r.poker&&r.phase==='playing','Start a poker game first.');const g=r.poker;
   need(r.busyUntil<=Date.now(),'Wait for the table animation.');
-  if(a.type==='pokerNextHand'){need(id===r.host&&g.street==='handEnd','Only the host can deal after a completed hand.');need(r.players.filter(p=>p.cash>0).every(p=>p.connected),'Wait for funded players to reconnect, or end the game.');newHand(r,after(r,g.dealer,i=>r.players[i].cash>0));return true;}
+  if(a.type==='pokerNextHand'){need(id===r.host&&g.street==='handEnd','Only the host can deal after a completed hand.');need(r.players.filter(p=>p.cash>0&&p.connected).length>1,'Wait for another player with chips to reconnect, or end the game.');newHand(r,after(r,g.dealer,i=>r.players[i].cash>0));return true;}
   need(a.type==='pokerAct'&&g.street!=='handEnd','Wait for the next poker hand.');
   need(a.hand===undefined||a.hand===g.hand,'That action belongs to an earlier hand.');need(a.street===undefined||a.street===g.street,'That action belongs to an earlier betting round.');
   need(r.players[r.turn]?.id===id,'Wait for your poker turn.');
@@ -100,7 +101,7 @@ export function handlePoker(r:Room,id:string,a:Action){
   emit(r,'pokerAction',id,undefined,{move:a.move,amount,text:`${p.name} · ${s.lastAction}${amount?' '+amount:''}`});recordMessage(r,`${p.name}: ${s.lastAction}${amount?' '+amount+' chips':''}.`);
   r.busyUntil=Math.max(r.busyUntil,Date.now()+550);advance(r,r.turn);return true;
 }
-export function tickPoker(r:Room){if(r.rules.game!=='poker'||!r.poker||r.phase!=='playing'||r.poker.street==='handEnd'||r.busyUntil>Date.now()||r.poker.ends>Date.now())return false;
+export function tickPoker(r:Room){if(r.rules.game!=='poker'||!r.poker||r.phase!=='playing'||r.poker.street==='handEnd'||r.busyUntil>Date.now()||r.poker.ends>Date.now()&&!isAway(r,r.players[r.turn]?.id))return false;
   const p=r.players[r.turn],s=r.poker.seats.find(s=>s.id===p.id)!;handlePoker(r,p.id,{type:'pokerAct',move:s.bet>=r.poker.currentBet?'check':'fold'});return true;
 }
 export function abortPoker(r:Room){if(r.rules.game!=='poker'||!r.poker||r.poker.street==='handEnd')return;for(const s of r.poker.seats){r.players.find(p=>p.id===s.id)!.cash+=s.total;s.total=0;s.bet=0;}r.poker.pot=0;r.poker.ends=0;r.poker.street='handEnd';r.players.forEach(p=>p.bankrupt=p.cash<=0);}

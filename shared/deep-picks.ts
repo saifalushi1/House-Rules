@@ -9,6 +9,8 @@ export interface DeepState {
   lives: Record<string, number>;
   seen: number[];
   acted: string[];
+  /** Answers given to the current prompt since it came up. */
+  passes: number;
   rarity: Record<string, number>;
   used: DeepPick[];
   recap: { index: number; rarity: Record<string, number>; used: DeepPick[] }[];

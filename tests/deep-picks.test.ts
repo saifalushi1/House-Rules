@@ -50,6 +50,33 @@ test('Puffer Showdown passes on a correct answer, rejects stale turns and elimin
   assert.equal(room.winner, 'Player 0');
 });
 
+test('Showdown changes the category after two laps and whenever the puffer pops', () => {
+  const room = game('puffer', 3, { deepLives: 3 });
+  const state = room.deep!;
+  const next = () => answer(room, deepCategories[state.index].answers.find(a => !state.used.some(u => u.label === a.label))!.label);
+  const first = state.prompt;
+  for (let turn = 0; turn < 5; turn++) { next(); assert.equal(state.prompt, first); }
+  next();
+  assert.notEqual(state.prompt, first);
+  assert.equal(state.round, 2);
+  assert.deepEqual(state.used, []);
+  assert.ok(state.ends > Date.now() + 15000, 'a new category comes with time to read it');
+  const second = state.prompt;
+  next();
+  assert.equal(state.prompt, second);
+  state.ends = 1;
+  tick(room);
+  assert.notEqual(state.prompt, second);
+  const third = state.prompt;
+  act(room, room.players[room.turn].id, { type: 'deepPass', serial: state.serial });
+  assert.notEqual(state.prompt, third);
+  assert.equal(new Set(state.seen).size, 4);
+  const quick = game('puffer', 2, { deepLaps: 1 });
+  const start = quick.deep!.prompt;
+  for (let turn = 0; turn < 2; turn++) answer(quick, deepCategories[quick.deep!.index].answers[turn].label);
+  assert.notEqual(quick.deep!.prompt, start);
+});
+
 test('Showdown rotates exhausted prompts, shortens clocks, and skips eliminated players', () => {
   const room = game('puffer', 3, { deepLives: 1, deepSeconds: 12 });
   const state = room.deep!;
@@ -57,11 +84,12 @@ test('Showdown rotates exhausted prompts, shortens clocks, and skips eliminated 
   state.seen = [4];
   state.serial = 4;
   state.lives.p2 = 0;
-  for (const pick of deepCategories[4].answers) answer(room, pick.label);
+  state.used = deepCategories[4].answers.slice(0, -1).map(pick => ({ label: pick.label, player: 'p0', points: 0 }));
+  answer(room, deepCategories[4].answers.at(-1)!.label);
   assert.equal(state.round, 2);
   assert.notEqual(state.index, 4);
   assert.notEqual(room.turn, 2);
-  assert.ok(state.ends <= Date.now() + 11000);
+  assert.ok(state.ends <= Date.now() + 13000);
 });
 
 test('all chaos toggles and die faces respect each mode', () => {

@@ -1,4 +1,4 @@
-import {test} from 'node:test';import assert from 'node:assert/strict';import {RoomMedia} from '../src/room-media.js';
+import {test} from 'node:test';import assert from 'node:assert/strict';import {RoomMedia} from '../src/media/room-media.js';
 test('alternative native audio stays independent, sends end events, and never creates a YouTube player',async t=>{
  const saved=Object.getOwnPropertyDescriptor(globalThis,'document');t.after(()=>{if(saved)Object.defineProperty(globalThis,'document',saved);else Reflect.deleteProperty(globalThis,'document');});const classes=new Set<string>(),appended:any[]=[];
  Object.defineProperty(globalThis,'document',{configurable:true,value:{body:{append:(el:any)=>appended.push(el),classList:{add:(v:string)=>classes.add(v),remove:(v:string)=>classes.delete(v)}},createElement:()=>{throw Error('Alternative audio must not create an embed.');}}});

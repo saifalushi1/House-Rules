@@ -12,7 +12,11 @@ export function generatedPrompts(): PromptSeed[] {
     if (answers.length < (limited ? 18 : 1000)) return;
     // Each input is already sorted or follows a fixed order. Hash the membership without retaining another copy of the list.
     let hash = 2166136261;
-    for (const answer of answers) for (const c of answer + '|') hash = Math.imul(hash ^ c.charCodeAt(0), 16777619);
+    // Millions of letters pass through here at every server start, so this counts instead of iterating the strings.
+    for (const answer of answers) {
+      for (let i = 0; i < answer.length; i++) hash = Math.imul(hash ^ answer.charCodeAt(i), 16777619);
+      hash = Math.imul(hash ^ 124, 16777619);
+    }
     const signature = `${family}:${answers.length}:${hash}`;
     if (signatures.has(signature)) return;
     signatures.add(signature);

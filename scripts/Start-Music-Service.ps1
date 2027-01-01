@@ -19,6 +19,20 @@ function Invoke-Docker([string[]]$dockerArguments) {
     & $script:dockerPath @dockerArguments
     if ($LASTEXITCODE -ne 0) { throw 'Docker could not complete the music-service operation. Check the message above. The game server was not restarted.' }
 }
+function Test-MusicService {
+    try { return (Invoke-RestMethod -Uri 'http://127.0.0.1:3001/api/v1/stats' -TimeoutSec 10).software.name -eq 'invidious' }
+    catch { return $false }
+}
+# Search can work while YouTube refuses the songs themselves, so a song is asked for as well.
+function Test-MusicSong {
+    try { return @((Invoke-RestMethod -Uri 'http://127.0.0.1:3001/api/v1/videos/dQw4w9WgXcQ?fields=adaptiveFormats' -TimeoutSec 12).adaptiveFormats).Count -gt 0 }
+    catch { return $false }
+}
+function Show-SongState {
+    if (Test-MusicSong) { Write-Host 'Songs can be streamed.' -ForegroundColor Green; return }
+    Write-Host 'Searching works, but YouTube is not letting the music service fetch songs right now.' -ForegroundColor Yellow
+    Write-Host 'The game plays songs in YouTube''s own player instead, for everyone at the table. Nothing else is needed.' -ForegroundColor Yellow
+}
 function New-Secret([int]$bytes) {
     $buffer = New-Object byte[] $bytes
     $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
@@ -51,6 +65,14 @@ function Set-GameMusic {
 }
 
 try {
+    # Asking the service itself is quicker than Docker, which can take a long time to answer.
+    if (-not $Check -and -not $Stop -and (Test-MusicService)) {
+        [IO.Directory]::CreateDirectory($stateDirectory) | Out-Null
+        Set-GameMusic
+        Write-Host 'The music service is already running. House Rules will use it.' -ForegroundColor Green
+        Show-SongState
+        exit 0
+    }
     $script:dockerPath = Find-Docker
     $previousPreference = $ErrorActionPreference
     try {
@@ -100,10 +122,7 @@ try {
     Write-Host 'Waiting for Invidious at http://127.0.0.1:3001 ...'
     $healthy = $false
     for ($attempt = 0; $attempt -lt 60; $attempt++) {
-        try {
-            $status = Invoke-RestMethod -Uri 'http://127.0.0.1:3001/api/v1/stats' -TimeoutSec 3
-            if ($status.software.name -eq 'invidious') { $healthy = $true; break }
-        } catch { }
+        if (Test-MusicService) { $healthy = $true; break }
         Start-Sleep -Seconds 2
     }
     if (-not $healthy) { throw 'Invidious did not become ready. Its containers remain available for diagnosis. Use powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\Start-Music-Service.ps1 -Stop to stop them; House Rules configuration was not changed.' }
@@ -111,6 +130,7 @@ try {
     Write-Host ''
     Write-Host 'Private music service is ready. House Rules now points to it.' -ForegroundColor Green
     Write-Host 'Keep Docker Desktop running while using the music service.'
+    Show-SongState
     Write-Host 'An upstream YouTube block can still prevent individual searches or streams. Use powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\Start-Music-Service.ps1 -Stop when you want to stop this service.'
 } catch {
     Write-Host ''

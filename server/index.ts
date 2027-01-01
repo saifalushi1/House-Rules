@@ -1,3 +1,5 @@
+import {tickArcade} from './arcade.js';
+import {readLook} from '../shared/appearance.js';
 import { deepRecapPage } from './deep-picks.js';
 import { DeepCorrection } from './deep-matching.js';
 import {musicHTTP} from './music-http.js';
@@ -16,6 +18,8 @@ import type { Action, Room } from '../shared/types.js';
 // Native Node .env loading keeps music backend configuration on the host.
 if (existsSync('.env')) process.loadEnvFile('.env');
 const rooms = new Map<string, Room>();
+/** Players who chose to leave a running game. Their seats go when the table is back in the lobby. */
+const gone=new WeakMap<Room,Set<string>>();
 const sessions = new Map<string, {
     id: string;
     room?: string;
@@ -56,6 +60,11 @@ catch {
     res.end('Build House Rules first: pnpm build');
 } });
 const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 16000 });
+// The socket server passes on errors of the HTTP server, so a busy port arrives here.
+wss.on('error', (error: NodeJS.ErrnoException) => {
+    console.error(error.code === 'EADDRINUSE' ? `Port ${port} is already in use. House Rules is probably running in another window: open http://localhost:${port}, or close that window and start again.` : `House Rules could not start: ${error.message}`);
+    process.exit(1);
+});
 function send(ws: WebSocket, data: unknown) { if (ws.readyState === WebSocket.OPEN)
     ws.send(JSON.stringify(data)); }
 const iceServers: RTCIceServer[] = [{urls:'stun:stun.cloudflare.com:3478'}];
@@ -66,6 +75,12 @@ if(TURN_URLS && TURN_USERNAME && TURN_CREDENTIAL)
 function canCall(r:Room,id:string){
     return r.players.some(p=>p.id===id && p.connected) &&
         !(r.phase==='playing' && r.werewolf && (r.werewolf.phase==='night'||!r.werewolf.alive.includes(id)));
+}
+const gestureKinds=new Set(['emote','look','aim','type']);
+/** Gestures follow the same secrecy as the table: seated players only, never through a blackout or a Werewolf night. */
+function canGesture(r:Room,id:string){
+    if(!canCall(r,id))return false;
+    return !(r.chaos && r.chaos.blackoutUntil>Date.now() && r.chaos.blackoutPlayer!==id);
 }
 const lastRoster=new WeakMap<WebSocket,string>();
 function syncCalls(r:Room){
@@ -89,7 +104,7 @@ function code() { let c: string; do {
 } while (rooms.has(c)); return c; }
 wss.on('connection', (ws, req) => {
     let token = '';
-    let count = 0, signals = 0;
+    let count = 0, signals = 0, gestures = 0;
     let window = Date.now();
     let alive = true,musicLookupAt=0,musicLookupBusy=false;
     ws.on('pong', () => alive = true);
@@ -101,15 +116,19 @@ wss.on('connection', (ws, req) => {
         try {
             if (Date.now() - window > 1000) {
                 window = Date.now();
-                count = signals = 0;
+                count = signals = gestures = 0;
             }
             const msg = JSON.parse(raw.toString()) as Action;
-            if (msg.type==='callSignal' ? ++signals>150 : ++count>25)
+            if (msg.type==='gesture' && ++gestures>40)
+                return;
+            if (msg.type==='callSignal' ? ++signals>150 : msg.type!=='gesture' && ++count>25)
                 throw new Error('Slow down a little.');
             if (msg.type === 'hello') {
                 if (token)
                     throw new Error('Session is already initialized.');
-                token = typeof msg.token === 'string' && sessions.has(msg.token) ? msg.token : randomBytes(24).toString('hex');
+                // A closed tab forgets its own token. The browser still knows the last one, which reopens a seat nobody is using.
+                const last=typeof msg.last==='string'?sessions.get(msg.last):undefined,kept=last&&!last.socket?rooms.get(String(msg.room||last.room||'')):undefined,mine=!!kept?.players.some(p=>p.id===last!.id)&&(msg.room?msg.room===kept!.code:kept!.phase==='playing');
+                token = typeof msg.token === 'string' && sessions.has(msg.token) ? msg.token : mine ? String(msg.last) : randomBytes(24).toString('hex');
                 let s = sessions.get(token);
                 if (!s) {
                     s = { id: randomBytes(12).toString('hex'), lastSeen: Date.now() };
@@ -164,12 +183,14 @@ wss.on('connection', (ws, req) => {
                     r = rooms.get(String(msg.code).toUpperCase())!;
                     if (!r)
                         throw new Error('Room not found. Check the invite code.');
+                    const seat=r.players.find(p=>p.id===s.id);
+                    if(seat){seat.connected=true;gone.get(r)?.delete(s.id);s.room=r.code;lastRoster.delete(ws);note(r,seat.name+' is back.');broadcast(r);return;}
                     if (msg.type!=='watch'&&r.phase !== 'lobby')
                         throw new Error('This game has started. Ask the host to return to the lobby.');
                     if (msg.type!=='watch'&&r.players.length >= r.rules.maxPlayers)
                         throw new Error('That table is full.');
                 }
-                if(msg.type==='watch')addSpectator(r,s.id,msg.name);else r.players.push(player(s.id, msg.name, r.players.length));
+                if(msg.type==='watch')addSpectator(r,s.id,msg.name);else r.players.push({...player(s.id, msg.name, r.players.length),look:readLook(msg.look)});
                 lastRoster.delete(ws);
                 s.room = r.code;
                 note(r, msg.type==='watch'?r.spectators!.at(-1)!.name+' joined the audience.':r.players.at(-1)!.name+' joined the table.');
@@ -179,6 +200,16 @@ wss.on('connection', (ws, req) => {
             const r = rooms.get(s.room || '');
             if (!r)
                 throw new Error('Join a room first.');
+            // Body language only (aiming, emotes, glances). It never touches room state.
+            if(msg.type==='gesture'){
+                if(!canGesture(r,s.id))return;
+                const data=JSON.stringify(msg.data??null);
+                if(typeof msg.kind!=='string'||!gestureKinds.has(msg.kind)||data.length>400)return;
+                for(const other of sessions.values())
+                    if(other.room===r.code && other.id!==s.id && other.socket)
+                        send(other.socket,{type:'gesture',from:s.id,kind:msg.kind,data:msg.data});
+                return;
+            }
             if(msg.type==='call'){
                 s.call=msg.join===true && canCall(r,s.id) ? {mic:msg.mic===true,camera:msg.camera===true} : undefined;
                 syncCalls(r);
@@ -214,10 +245,11 @@ wss.on('connection', (ws, req) => {
                 note(r,'A guest changed between player and spectator.');broadcast(r);return;
             }
             if (msg.type === 'leave') {
-                if (r.phase === 'playing'&&!r.spectators?.some(p=>p.id===s.id))
-                    throw new Error('Return to the lobby before leaving. Closing the tab saves your seat.');
+                const seat=r.phase==='playing'?r.players.find(p=>p.id===s.id):undefined;
                 removeSpectator(r,s.id);
-                r.players = r.players.filter(p => p.id !== s.id);
+                // Hands and boards count on every seat, so one left mid-game is only empty until the lobby.
+                if(seat){seat.connected=false;gone.set(r,(gone.get(r)??new Set()).add(s.id));note(r,seat.name+' left the table. Their seat is saved.');}
+                else r.players = r.players.filter(p => p.id !== s.id);
                 s.call=undefined;
                 s.room = undefined;
                 send(ws, { type: 'left' });
@@ -232,8 +264,12 @@ wss.on('connection', (ws, req) => {
                 return;
             }
             const result = act(r, s.id, msg);
+            if(msg.type==='arcInput')return;
             if (result?.peek)
                 send(ws, { type: 'peek', cards: result.peek, expires: Date.now() + 4000 });
+            if(msg.type==='lobby'&&gone.has(r)){
+                const left=gone.get(r)!;gone.delete(r);r.players=r.players.filter(p=>p.connected||!left.has(p.id));
+            }
             if (msg.type === 'kick'||msg.type==='kickSpectator') {
                 for (const kicked of sessions.values())
                     if (kicked.room === r.code && !r.players.some(p => p.id === kicked.id)&&!r.spectators?.some(p=>p.id===kicked.id)) {
@@ -257,11 +293,19 @@ wss.on('connection', (ws, req) => {
         return; s.call=undefined; s.socket = undefined; s.lastSeen = Date.now(); const r = rooms.get(s.room || ''); const p = r?.players.find(p => p.id === s.id)||r?.spectators?.find(p=>p.id===s.id); if (r && p) {
         p.connected = false;
         note(r, p.name+(r.spectators?.some(g=>g.id===p.id)?' disconnected from the audience.':' disconnected. Their seat is saved.'));
-        if (r.phase === 'lobby' && r.host === p.id)
-            r.host = r.players.find(p => p.connected)?.id || p.id;
         broadcast(r);
     } });
 });
+// Fast state snapshots only for live arcade tables. Keep the existing room heartbeat.
+setInterval(()=>{
+ for(const r of rooms.values()){
+  if(!r.arcade||r.phase!=='playing')continue;
+  if(tickArcade(r)){broadcast(r);continue;}
+  if(r.arcade.phase==='result')continue;
+  for(const s of sessions.values())if(s.room===r.code&&s.socket&&s.socket.bufferedAmount<65536)
+   send(s.socket,{type:'arcFrame',gameInstance:r.gameInstance,arcade:r.arcade});
+ }
+},50).unref();
 setInterval(() => { for (const r of rooms.values())
     if (tick(r))
         broadcast(r); const expiry = Date.now() - 12 * 60 * 60 * 1000; for (const [key, r] of rooms)

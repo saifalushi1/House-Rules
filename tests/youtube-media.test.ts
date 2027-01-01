@@ -1,4 +1,4 @@
-import {test} from 'node:test';import assert from 'node:assert/strict';import {YouTubeMedia} from '../src/youtube-media.js';
+import {test} from 'node:test';import assert from 'node:assert/strict';import {YouTubeMedia} from '../src/media/youtube-media.js';
 test('opening music with no song does not strand YouTube initialization; video and volume survive transport',async t=>{
  const saved=new Map<string,PropertyDescriptor|undefined>();for(const key of ['document','window','location'])saved.set(key,Object.getOwnPropertyDescriptor(globalThis,key));t.after(()=>{for(const [key,value] of saved){if(value)Object.defineProperty(globalThis,key,value);else Reflect.deleteProperty(globalThis,key);}});
  class Element {id='';hidden=false;className='';textContent='';dataset:Record<string,string>={};children:any[]=[];setAttribute(){}append(...els:any[]){this.children.push(...els);}}

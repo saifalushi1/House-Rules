@@ -26,18 +26,19 @@ function nextPrompt(state: DeepState, playerCount: number) {
   state.seen.push(state.index);
   state.prompt = deepCategories[state.index].prompt;
   state.used = [];
+  state.passes = 0;
   return true;
 }
 
-function resetClock(room: Room) {
+function resetClock(room: Room, reading = 0) {
   const state = room.deep!;
   const seconds = state.mode === 'puffer' ? Math.max(4, room.rules.deepSeconds - Math.floor(state.serial / 4)) : room.rules.deepSeconds;
-  state.ends = Date.now() + seconds * 1000;
+  state.ends = Date.now() + (seconds + reading) * 1000;
 }
 
 export function startDeep(room: Room) {
   if (room.rules.game !== 'deepPicks') return;
-  room.deep = { mode: room.rules.deepMode, prompt: '', index: 0, round: 1, serial: 0, ends: 0, lives: Object.fromEntries(room.players.map(p => [p.id, room.rules.deepLives])), seen: [], acted: [], rarity: {}, recap: [], used: [], last: 'Name an answer that fits the category.' };
+  room.deep = { mode: room.rules.deepMode, prompt: '', index: 0, round: 1, serial: 0, ends: 0, lives: Object.fromEntries(room.players.map(p => [p.id, room.rules.deepLives])), seen: [], acted: [], passes: 0, rarity: {}, recap: [], used: [], last: 'Name an answer that fits the category.' };
   nextPrompt(room.deep, room.players.length);
   resetClock(room);
 }
@@ -48,14 +49,14 @@ function finish(room: Room, winners: string[]) {
   emit(room, 'win', undefined, undefined, { winner: room.winner });
 }
 
-function advance(room: Room) {
+function advance(room: Room, popped = false) {
   const state = room.deep!;
   const alive = room.players.filter(p => state.lives[p.id] > 0);
   state.serial++;
   if (state.mode === 'puffer' && alive.length === 1) return finish(room, [alive[0].id]);
   const category = deepCategories[state.index];
   const categoryFull = state.used.length === (category.size ?? category.answers.length);
-  const newRound = state.mode === 'points' ? state.acted.length === room.players.length : categoryFull;
+  const newRound = state.mode === 'points' ? state.acted.length === room.players.length : popped || categoryFull || state.passes >= room.rules.deepLaps * alive.length;
   if (newRound) {
     const previous = { index: state.index, rarity: state.rarity, used: state.used };
     if ((state.mode === 'points' && state.round >= room.rules.deepRounds) || !nextPrompt(state, room.players.length)) {
@@ -79,7 +80,8 @@ function advance(room: Room) {
     const eligible = state.mode === 'puffer' ? state.lives[id] > 0 : !state.acted.includes(id);
     if (eligible) { room.turn = room.players.findIndex(p => p.id === id); break; }
   }
-  resetClock(room);
+  // Showdown clocks get short, so a new category comes with a moment to read it.
+  resetClock(room, newRound && state.mode === 'puffer' ? 2 : 0);
 }
 
 export function missDeep(room: Room, id: string, hot = false) {
@@ -90,7 +92,7 @@ export function missDeep(room: Room, id: string, hot = false) {
   else state.lives[id]--;
   state.last = `${player.name} ${hot ? 'ran out of fuse time' : 'missed the turn'}${state.mode === 'puffer' ? state.lives[id] ? ' and lost a life.' : ' and is out.' : '.'}`;
   emit(room, 'deepMiss', id, undefined, { text: state.last, hot });
-  advance(room);
+  advance(room, state.mode === 'puffer');
 }
 
 export function tickDeep(room: Room) {
@@ -120,6 +122,7 @@ export function handleDeep(room: Room, id: string, action: Action) {
   player.score += points;
   state.used.push({ label: answer.label, player: id, points });
   state.acted.push(id);
+  state.passes++;
   state.last = `${player.name} answered ${answer.label}${points ? ` for ${points} ${points === 1 ? 'point' : 'points'}` : ' and passed the puffer'}.`;
   emit(room, 'deepCorrect', id, undefined, { text: state.last, ...(state.mode === 'points' ? { points } : {}) });
   advance(room);

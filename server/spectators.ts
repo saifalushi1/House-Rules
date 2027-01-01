@@ -14,7 +14,7 @@ export function removeSpectator(r:Room,id:string){r.spectators=(r.spectators||[]
 export function pickGhostDance(roll:number):GhostDance{return roll===0?'twerk':roll<3?'shuffle':'disco';}
 export function handleSpectator(r:Room,id:string,a:Action){
  const s=r.spectators?.find(s=>s.id===id);need(s?.connected,'Join as a spectator first.');if(!s)return;
- if(a.type==='chat'){need(!(r.phase==='playing'&&r.werewolf),'Spectators keep quiet during Werewolf.');need(typeof a.text==='string'&&a.text.trim(),'Write a message first.');recordMessage(r,'[Spectator] '+s.name+': '+String(a.text).trim().slice(0,240));return;}
+ if(a.type==='chat'){need(!(r.phase==='playing'&&r.werewolf),'Spectators keep quiet during Werewolf.');need(typeof a.text==='string'&&a.text.trim(),'Write a message first.');recordMessage(r,'[Spectator] '+s.name+': '+String(a.text).trim().slice(0,240),id);return;}
  need(['spectatorTomato','spectatorGhost'].includes(a.type),'Spectators can watch, chat or use audience reactions.');need(r.phase==='playing','Audience reactions are available during a game.');
  const now=Date.now(),clocks=ledger(r).get(id)||{tomatoAt:s.tomatoAt,ghostAt:s.ghostAt};
  if(a.type==='spectatorTomato'){
