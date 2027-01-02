@@ -20,6 +20,7 @@ import {initScribble,scribbleView,handleScribble,tickScribble} from './scribble.
 import {initRpg,handleRpg} from './rpg.js';
 import {handleRaid,tickRaid} from './raid.js';
 import {waitingFor,watchSeats} from './away.js';
+import {handleIdeas,tidyIdeas} from './suggestions.js';
 import {chaosCardGain,initChaos,chaosWord,chaosBefore,chaosAfter,tickChaos,handleChaos,saveChaosAction,commitChaosAction,checkBanned,chaosGuard,invalidateChaos,chaosPenaltiesForAction,takeChaosForcedAction,chaosPenalty,withChaosForce} from './chaos.js';
 import {initArcade,handleArcade,tickArcade} from './arcade.js';
 import {handleTrivia,initializeTrivia,tickTrivia,triviaView} from "./trivia.js";
@@ -69,7 +70,7 @@ validateClub(r);
     r.deep=undefined;r.chess=undefined;r.pool=undefined;r.puzzle=undefined;r.jackaroo=undefined;r.werewolf=undefined;r.blackjack=undefined;r.darts=undefined;r.pong=undefined;r.chaos=undefined;r.poker=undefined;r.trivia=undefined;r.solitaire=undefined;r.scribble=undefined;r.raid=undefined;
     r.charadeMatchEnds=r.rules.game==='charades'?Date.now()+r.rules.charadeMatchSeconds*1000:0;r.charadeCorrect=Array(r.players.length/2|0).fill(0);r.charadeScores=Array(r.players.length/2|0).fill(0);
     r.bluffPlays = 0; r.tradeOffers = []; r.clash = undefined; r.duel = undefined; r.deniedTrumps = []; r.busyUntil = 0; r.rollDice = [];
-    r.spectatorGhost=undefined;
+    r.spectatorGhost=undefined;r.ideas=undefined;
     r.gameInstance++;
     r.endedEarly = false;
     r.phase = 'playing';
@@ -499,6 +500,7 @@ function actPresented(r: Room, id: string, a: Action): { peek?: Card[] } | void 
     const p = r.players.find(p => p.id === id);
     need(p&&p.connected,'Join this room first.');
     if(a.type==='kickSpectator'){need(r.host===id,'Only the host can remove spectators.');need(typeof a.target==='string'&&r.spectators?.some(s=>s.id===a.target),'Choose a spectator.');removeSpectator(r,String(a.target));return;}
+    if(handleIdeas(r,id,a,game=>actInternal(r,id,{type:'rules',rules:{...r.rules,game}})))return;
     if(handleArcade(r,id,a))return;
     if(handleRaid(r,id,a))return;
     need(!r.raid||!a.type.startsWith('chaos'),'Finish the challenge before using other chaos controls.');
@@ -598,4 +600,4 @@ function stepForAway(r:Room){
 function tickSeats(r:Room){const host=watchSeats(r);if(host){r.host=host.id;note(r,host.name+' looks after the table now.');return true;}return stepForAway(r);}
 export function view(r:Room,id:string):View{return blackoutView(r,id,rawView(r,id),rawView);}
 export function act(r:Room,id:string,a:Action){const before=traceBlackout(r);try{if(a.type.startsWith('music'))return handleMusic(r,id,a);if(r.spectators?.some(s=>s.id===id)||a.type.startsWith('spectator'))return handleSpectator(r,id,a);return actPresented(r,id,a);}finally{recordBlackout(r,before,id,a.type==='chat');}}
-export function tick(r:Room){const before=traceBlackout(r);try{const musicChanged=tickMusic(r);const seats=tickSeats(r);return tickInternalChaos(r)||seats||musicChanged;}finally{recordBlackout(r,before);}}
+export function tick(r:Room){const before=traceBlackout(r);try{const musicChanged=tickMusic(r);const seats=tickSeats(r),ideas=tidyIdeas(r);return tickInternalChaos(r)||seats||ideas||musicChanged;}finally{recordBlackout(r,before);}}

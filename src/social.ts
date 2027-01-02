@@ -1,7 +1,7 @@
 import {chessTime,clockText} from '../shared/chess';
 import {JACK_HOME} from '../shared/jackaroo';
 import * as THREE from 'three';
-import type {Card,GameEvent,View} from '../shared/types';
+import {games,type Card,type GameEvent,type View} from '../shared/types';
 import {canRetaliate} from '../shared/aftermath';
 import {GHOST_COOLDOWN,TOMATO_COOLDOWN} from '../shared/spectators';
 import {CardMesh} from './core/cards';
@@ -63,6 +63,8 @@ export class Social{
    case'spectatorGhost':this.boo(d.dance,d.text);return;
    case'soreLoserShot':if(A&&T){void A.play('throwOver');const from=A.hand('r'),to=T.top(new THREE.Vector3());to.y-=.35;for(let i=0;i<5;i++)app.e.after(i*110,()=>{sfx.play('pop');const c=['#ff5d8f','#56c7ff','#ffd24a','#7bdc6a','#b27bff'][i],p=part(ball(.026,1),c,{kind:'gloss'}),aim=to.clone().add(new THREE.Vector3((i%3-1)*.09,(i%2)*.12,0));fx.toss(p,from,aim,260,.12,()=>{p.removeFromParent();sfx.play('splat',{gain:.6});fx.splash(aim,c,16);app.stain(e.target!,c);});});void T.play('hit');}return;
    case'rooftopJump':if(A)void app.jumpOff(e.actor!);return;
+   case'idea':{const g=games[d.game as keyof typeof games];if(A&&g){void A.play('wave');hud.say(e.actor!,`${g.name}, anyone?`,{ms:3000});sfx.play('pop');}return;}
+   case'ideaAnswer':{const g=games[d.game as keyof typeof games];if(!A||!g)return;void A.play(d.yes?'yes':'waveOff');hud.say(e.actor!,d.yes?`Yes! ${g.name} it is.`:'Not now.',{ms:2400});if(d.yes){void T?.play('cheer');sfx.play('correct',{gain:.5});}else sfx.play('pop',{gain:.6});return;}
    case'win':return;
   }
   if(e.kind.startsWith('chaos'))this.chaos(e.kind.slice(5),e,r);

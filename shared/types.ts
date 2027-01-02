@@ -131,6 +131,7 @@ export interface Tile {
 export interface Room {
     arcade?:Arcade;
  deep?:DeepState;
+ ideas?:GameIdea[];
  chess?:import('./chess.js').ChessState;
  pool?:PoolState;
  puzzle?:PuzzleState;
@@ -256,6 +257,8 @@ export interface Action {
 }
 export type BoxingMove = 'jab' | 'hook' | 'block';
 export interface GameEvent { id: number; kind: string; at: number; actor?: string; target?: string; data: Record<string, unknown> }
+/** A game somebody would like to play next. `yes` lists who is in, its owner first. */
+export interface GameIdea { by: string; game: Game; yes: string[] }
 export interface TradeOffer { id: string; from: string; to: string; giveCash: number; wantCash: number; giveTiles: number[]; wantTiles: number[]; expires: number }
 export interface TrumpClash { acePlayer: string; trumpPlayer: string; card: Card; expires: number }
 export interface BoxingDuel { acePlayer: string; trumpPlayer: string; card: Card; round: number; score: [number, number]; ends: number; choices: Record<string, BoxingMove> }

@@ -92,7 +92,7 @@ Click any player for the ring of things you can do to them: peek, slap, challeng
 | T | Chat |
 | E | Emotes |
 | M | Sound on or off |
-| G, L, R | Games, location and rules, in the lobby |
+| G, L, R | Games, location and rules, in the lobby. For guests, G opens the same shelf to suggest a game |
 
 Drag the background to look around and scroll to zoom.
 

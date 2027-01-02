@@ -26,7 +26,8 @@ import {Chat} from './ui/chat';
 import {Jukebox} from './ui/jukebox';
 import {Call,readCamSize} from './ui/call';
 import {openRules} from './ui/rules';
-import {openShelf,PrizeWheel} from './ui/shelf';
+import {openShelf,photograph,PrizeWheel} from './ui/shelf';
+import {IdeaCard} from './ui/ideas';
 import {openHelp,openMenu} from './ui/menu';
 import {holdup,lineup} from './ui/ready';
 
@@ -135,11 +136,14 @@ export class App{
  private lobby(r:View){
   const g=lineup(r),wait=holdup(r),away=r.players.filter(p=>!p.connected),host=r.host===this.net.id,me=r.players.find(p=>p.id===this.net.id),n=r.players.length,ready=r.players.filter(p=>p.ready||p.id===r.host).length,send=(type:string,x:object={})=>this.net.send({type,...x});if(this.wheel)return;
   this.hud.status({title:g.name,sub:n===1&&(wait||g.players!=='1 player')?`${g.players}. Invite your friends.`:wait??(host?`${ready} of ${n} ready · ${g.players}`:`${n} at the table · ${g.players}`)});
-  this.hud.actions(r.spectating?[]:host?[{id:'games',label:'Games',icon:'grid',key:'g',onClick:()=>this.shelf()},{id:'place',label:backgrounds[r.rules.background],icon:'map',key:'l',onClick:()=>this.places()},{id:'rules',label:'Rules',icon:'tune',key:'r',onClick:()=>this.rights.rules.click()},...(this.view?.lobby()??[]),...(away.length?[{id:'without',label:away.length>1?'Go on without them':`Go on without ${away[0].name}`,icon:'close',onClick:()=>{for(const p of away)send('kick',{target:p.id});}}]:[]),{id:'start',label:'Start',icon:'play',tone:'main',key:'Enter',disabled:!!wait,onClick:()=>send('start',{rules:r.rules})}]:[...(this.view?.lobby()??[]),{id:'ready',label:me?.ready?'Ready':'I’m ready',icon:'check',tone:me?.ready?'good':'main',key:'Enter',onClick:()=>{send('ready');if(!me?.ready)this.emote('cheer');}}]);
-  if(!host)this.hud.hint(r.spectating?undefined:'The host picks the game and starts it');
+  this.hud.actions(r.spectating?[]:host?[{id:'games',label:'Games',icon:'grid',key:'g',onClick:()=>this.shelf()},{id:'place',label:backgrounds[r.rules.background],icon:'map',key:'l',onClick:()=>this.places()},{id:'rules',label:'Rules',icon:'tune',key:'r',onClick:()=>this.rights.rules.click()},...(this.view?.lobby()??[]),...(away.length?[{id:'without',label:away.length>1?'Go on without them':`Go on without ${away[0].name}`,icon:'close',onClick:()=>{for(const p of away)send('kick',{target:p.id});}}]:[]),{id:'start',label:'Start',icon:'play',tone:'main',key:'Enter',disabled:!!wait,onClick:()=>send('start',{rules:r.rules})}]:[{id:'suggest',label:'Suggest a game',icon:'grid',key:'g',onClick:()=>this.suggest()},...(this.view?.lobby()??[]),{id:'ready',label:me?.ready?'Ready':'I’m ready',icon:'check',tone:me?.ready?'good':'main',key:'Enter',onClick:()=>{send('ready');if(!me?.ready)this.emote('cheer');}}]);
+  this.hud.tray(this.ideas.update(r));if(!host)this.hud.hint(r.spectating?undefined:'Suggest a game you would like. The host picks and starts it');
  }
  private setRules(change:Partial<Rules>){const r=this.net.room;if(!r)return;try{const next=validateRules({...r.rules,...change} as Rules);this.net.send({type:'rules',rules:next});}catch(e){this.hud.toast((e as Error).message,'bad');}}
  private shelf(){const r=this.net.room;if(!r)return;openShelf(this.hud,this.e,r.rules.game,g=>makeGame(this.table,{...defaults,game:g}),g=>this.setRules({game:g}),()=>this.spinWheel());}
+ private ideas=new IdeaCard({me:()=>this.net.id,photo:g=>photograph(this.e,()=>makeGame(this.table,{...defaults,game:g}),g),send:(type,x)=>this.net.send({type,...x})});
+ /** Guests browse the same shelf, and ask instead of choosing. */
+ private suggest(){const r=this.net.room;if(!r)return;openShelf(this.hud,this.e,r.rules.game,g=>makeGame(this.table,{...defaults,game:g}),g=>this.net.send({type:'idea',game:g}));}
  private places(){const r=this.net.room;if(!r)return;const look:Record<string,[string,string]>={garage:['#c98a4b','boot'],forest:['#5fa36a','tent'],speakeasy:['#a2556b','music'],beach:['#4fb6d8','sun'],rooftop:['#7a6bd0','moon'],space:['#3b4a8f','spark'],dungeon:['#8a6a52','skull']};this.hud.radial(()=>new THREE.Vector3(0,1,0),Object.entries(backgrounds).map(([k,t])=>({label:t,icon:look[k]?.[1]??'map',color:look[k]?.[0],tone:'plain' as const,disabled:k===r.rules.background,onClick:()=>this.setRules({background:k as Rules['background']})})),{title:'Where are we playing?',radius:165});}
  private spinWheel(){
   if(this.wheel||!this.net.room)return;this.hud.clearGame();const w=this.wheel=new PrizeWheel(this.e,this.sfx);w.position.z=-.2;this.e.scene.add(w);if(this.view)this.view.group.visible=false;w.roll(true);this.setRoots();this.hud.status({title:'Let the wheel decide',sub:'Every game has the same chance'});this.stage.gazeAll(()=>new THREE.Vector3(0,1.75,0));

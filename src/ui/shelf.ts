@@ -17,9 +17,9 @@ export function photograph(e:Engine,make:()=>GameView,game:Game,w=420,h=300){
  r.setViewport(0,0,e.el.clientWidth,e.el.clientHeight);sun.shadow.map?.dispose();floor.geometry.dispose();view.group.removeFromParent();view.close();return url;
 }
 /** Every game as a little set you can pick up. */
-export function openShelf(hud:Hud,e:Engine,current:Game,make:(g:Game)=>GameView,choose:(g:Game)=>void,spin:()=>void){
- const body=hud.sheet('shelf',{title:'Pick a game',icon:'grid',side:'center',wide:true,onClose:()=>stop()});if(!body)return;let filter='ALL';const grid=el('div','shelf'),bar=el('div','shelf-bar'),keys=Object.keys(games) as Game[];const imgs=new Map<Game,HTMLElement>();
- const lucky=el('button','pill small tone-warm',icon('wheel',18)+'<span>Spin the wheel</span>');lucky.onclick=()=>{hud.closeSheet('shelf');spin();};
+export function openShelf(hud:Hud,e:Engine,current:Game,make:(g:Game)=>GameView,choose:(g:Game)=>void,spin?:()=>void){
+ const body=hud.sheet('shelf',{title:spin?'Pick a game':'Suggest a game',sub:spin?undefined:'The host gets to say yes or no',icon:'grid',side:'center',wide:true,onClose:()=>stop()});if(!body)return;let filter='ALL';const grid=el('div','shelf'),bar=el('div','shelf-bar'),keys=Object.keys(games) as Game[];const imgs=new Map<Game,HTMLElement>();
+ const lucky=el('button','pill small tone-warm',icon('wheel',18)+'<span>Spin the wheel</span>');lucky.hidden=!spin;lucky.onclick=()=>{hud.closeSheet('shelf');spin?.();};
  bar.append(segment([['ALL','All'],['CARDS','Cards'],['PARTY','Party'],['TABLETOP','Tabletop']],'ALL',v=>{filter=v;show();}),lucky);body.append(bar,grid);
  for(const g of keys){const m=games[g],b=el('button','tile'+(g===current?' on':''));const [a,c]=tint[m.category];b.innerHTML=`<i class="shot" style="background:linear-gradient(${a},${c})"></i><div><strong>${esc(m.name)}</strong><small>${esc(m.players)} ${m.players==='1'?'player':'players'}</small></div><p>${esc(m.description)}</p>`;b.dataset.cat=m.category;b.onclick=()=>{hud.closeSheet('shelf');choose(g);};imgs.set(g,b.querySelector('.shot')!);const hit=cache.get(g);if(hit)imgs.get(g)!.style.backgroundImage=`url(${hit})`;grid.append(b);}
  const show=()=>{for(const b of Array.from(grid.children) as HTMLElement[])b.hidden=filter!=='ALL'&&b.dataset.cat!==filter;};
