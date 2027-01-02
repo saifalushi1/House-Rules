@@ -4,7 +4,7 @@ export type Promotion='q'|'r'|'b'|'n';
 /** Squares run 0–63 from a1 to h8. A board is 64 letters, upper case for White, '.' when empty. */
 export interface ChessPos{board:string;side:Side;castle:string;ep:number}
 export interface ChessMove{from:number;to:number;promo?:Promotion;/** Square of the captured piece; differs from `to` en passant. */take?:number;rook?:[number,number]}
-export type ChessEnd='checkmate'|'resign'|'time'|'stalemate'|'repetition'|'fifty'|'material'|'agreed'|'timeDraw';
+export type ChessEnd='left'|'checkmate'|'resign'|'time'|'stalemate'|'repetition'|'fifty'|'material'|'agreed'|'timeDraw';
 export interface ChessLast extends ChessMove{piece:string;taken?:string;san:string;by:string}
 export interface ChessState extends ChessPos{
  white:string;black:string;serial:number;
@@ -12,13 +12,14 @@ export interface ChessState extends ChessPos{
  check:boolean;last?:ChessLast;moves:string[];/** Captured pieces in order, as letters. */taken:string;
  /** Milliseconds left per player; empty without a clock. */clock:Record<string,number>;
  /** When the side to move runs out of time; 0 without a clock. */ends:number;
+ /** Who walked off long enough ago that the other may claim the win. */left?:string;
  voteAt?:number;drawFrom?:string;/** Earlier positions, for repetition. Kept on the server. */seen?:string[];
  result?:{kind:ChessEnd;winner?:string};
 }
 export const CHESS_START='RNBQKBNRPPPPPPPP'+'.'.repeat(32)+'pppppppprnbqkbnr';
 export const chessValue:Record<string,number>={p:1,n:3,b:3,r:5,q:9,k:0};
 export const chessName:Record<string,string>={p:'pawn',n:'knight',b:'bishop',r:'rook',q:'queen',k:'king'};
-export const chessEnds:Record<ChessEnd,string>={checkmate:'Checkmate',resign:'Resignation',time:'Out of time',stalemate:'Stalemate',repetition:'Same position three times',fifty:'Fifty moves without progress',material:'Not enough pieces left to win',agreed:'Draw agreed',timeDraw:'Out of time, but no pieces left to win with'};
+export const chessEnds:Record<ChessEnd,string>={left:'The other player left',checkmate:'Checkmate',resign:'Resignation',time:'Out of time',stalemate:'Stalemate',repetition:'Same position three times',fifty:'Fifty moves without progress',material:'Not enough pieces left to win',agreed:'Draw agreed',timeDraw:'Out of time, but no pieces left to win with'};
 export const fileOf=(s:number)=>s&7,rankOf=(s:number)=>s>>3;
 export const squareName=(s:number)=>'abcdefgh'[fileOf(s)]+(rankOf(s)+1);
 export const sideOf=(piece:string):Side|undefined=>piece==='.'||!piece?undefined:piece<'a'?'w':'b';

@@ -5,16 +5,16 @@ export const catalog={
  archery:['Archery','Draw the bow at a target under a balloon.','Hold to draw, aim with the pointer, let go to loose. The arrow flies for half a second, so lead the target and allow for the wind on the flag. Five arrows per round.'],
  derby:['Home Run Derby','Step into the cage and swing for the fence.','Click to swing as the ball reaches the plate. A well-timed swing clears the fence for five points, a rough one is a single. Five pitches per round.'],
  shootout:['Basketball Shootout','Crouch, jump and shoot at a moving hoop.','Point at where the hoop will be, hold to crouch, and let go when the ring around the ball turns green. The ball flies for one second. Consecutive baskets increase your scoring streak.'],
- swords:['Sword Fighting','Run in, slash and raise your shield.','Hold to run toward the pointer. Click to slash at whoever is close. Right-click, press Shift or tap yourself to raise the shield: it reflects a hit, but needs a moment before the next one. Five hits knock a fighter out.'],
+ swords:['Sword Fighting','Run in, slash and raise your shield.','Hold to run toward the pointer. Click to slash at whoever is close. Right-click, press Shift or tap yourself to raise the shield: it reflects a hit, but needs a moment before the next one. After a hit you blink and cannot be hurt for a moment. Five hits knock a fighter out.'],
  airHockey:['Air Hockey','Lean over the table and slam the puck.','Your hand follows the pointer and carries the striker. Speed and angle matter. Bank shots off the walls and score through the lit goals.'],
  frisbee:['Frisbee Golf','Wind up and curve a disc around the trees.','Pull back to wind up, turn to aim, and let go to throw. The wind bends the disc sideways, so aim into it or bank off a tree. Reach the basket in six throws.'],
  curling:['Curling','Slide the stone, then run ahead and sweep.','Pull back from the hack and let go to slide. Then rub back and forth over the ice: your player runs beside the stone and sweeps it farther. Stones knock each other away. The closest stone scores five, then three and one. Two stones per player.'],
- treasure:['Treasure Rush','Choose forks, raid rivals and buy gear.','Your character walks the island. Click the boots or the shield on the stall to buy them, click a rival to raid the richest chest, then click the ridge or the river to choose your way. The ridge moves five with a one-in-three trap risk. The river moves two. Land on a stash for three coins or a red trap to lose two. After each move a minigame pays coins. Finish with the most steps plus one point per three coins.'],
+ treasure:['Treasure Rush','Choose forks, raid rivals and buy gear.','Your character walks the island. Click the boots or the shield on the stall to buy them, click a rival to raid their purse, then click the ridge or the river to choose your way. The ridge moves five with a one-in-three trap risk. The river moves two. Land on a stash for three coins or a red trap to lose two. After each move a minigame pays coins. Finish with the most steps plus one point per three coins.'],
  lava:['Floor Is Lava','Run and leap across the sinking platforms.','Hold to run toward the pointer. Cracking tiles sink into the lava. Survive longer than your friends. The final survivor earns a bonus.'],
  catchCoins:['Coin Catch','Run under falling coins with a basket.','Your character runs under the pointer with a basket. Bombs cost three points. Click to shove the players next to you out of the way.'],
- bumpers:['Bumper Arena','Drive rivals off the floating arena.','Hold to steer toward the pointer and let go to coast. Click or press Space to boost into another car, then turn before the edge. Last car wins.'],
- giant:['One vs. Everyone','A giant faces a team of tiny challengers.','The giant changes each round. Hold to run. Runners click to slash the giant\'s ankles. The giant clicks to slam both fists down around it, so get out when the arms go up. Defeat the giant, or survive as the giant until time runs out.'],
- bridges:['Bridge Builders','Hammer planks across the gorge.','Click to swing the hammer and lay a plank. Hit when the ring closes on the nail to lay three. Click a rival\'s bridge to throw a bomb that breaks two planks of the leader, or click yourself or right-click to shield your bridge. First to 30 wins.'],
+ bumpers:['Bumper Arena','Drive rivals off the floating arena.','Hold to steer toward the pointer and let go to coast. Click or press Space to boost into another car, then turn before the edge. After a while the ring closes in. Last car wins.'],
+ giant:['One vs. Everyone','A giant faces a team of tiny challengers.','The giant changes each round. Hold to run. Runners click to slash the giant\'s ankles. The giant clicks to slam both fists down around it, so get out when the arms go up. Its feet are planted while it slams, which is your chance to strike back. Defeat the giant, or survive as the giant until time runs out.'],
+ bridges:['Bridge Builders','Hammer planks across the gorge.','Click to swing the hammer and lay a plank. Hit when the ring closes on the nail to lay three. Hammering off the beat is slower. Click a rival\'s bridge to throw a bomb that breaks two of its planks, or click yourself or right-click to shield your bridge. First to 30 wins.'],
  panic:['Color Panic','Run to the called color before the floor drops.','Hold to run. The big sign calls a symbol and a color, then every other tile drops away. The countdown gets shorter.'],
  tug:['Tug of War','Dig your heels in and heave together.','Drag back or click to pull the rope, as fast as you can. Pull while the rope glows gold for a big heave. Drag the knot over your team\'s line, or lead when time runs out.']
 } as const;
@@ -39,6 +39,12 @@ export interface Runner extends Body{
  act:string;moves:number;
  /** Round time at which a wind-up lets go (0: nothing pending), and where it is headed. */
  loose:number;lx:number;ly:number;
+ /** Round time until which nobody can hurt this body again. */
+ safe:number;
+ /** Round time of the last throw, to notice someone who has stopped playing. */
+ seen:number;
+ /** Gone from the table: sits the round out, and nobody waits for them. */
+ away:boolean;
 }
 export interface Arcade{
  game:Sport;event:Sport;phase:'play'|'result';round:number;limit:number;start:number;end:number;time:number;
@@ -48,9 +54,15 @@ export interface Arcade{
 /** Seconds between the decision and the moment the hand, club or blade gets there. The animations are timed to these. */
 export const windup:Partial<Record<Sport,number>>={bowling:.5,miniGolf:.2,frisbee:.28,curling:.5,archery:.05,shootout:.3,swords:.1,giant:.1,bridges:.6};
 /** A giant needs longer to bring both fists down, which is the runners' chance to leave. */
-export const SLAM=.42;
+export const SLAM=.8;
+/** How far the blow carries. */
+export const SLAM_REACH=128;
+/** The more runners, the harder the giant is to bring down. */
+export const giantHearts=(runners:number)=>4+6*Math.max(1,runners);
 /** A bat takes this long to come round. */
 export const BAT=.1;
+/** How far the floating ring reaches. It holds for a while, then closes in until somebody has to go. */
+export const ringReach=(t:number)=>218-clamp((t-11)/16,0,1)*128;
 /** Seconds into each three-second pitch at which the ball crosses the plate. */
 export const PLATE=2.25;
 /** Games where a body throws from where its ball lies. */
@@ -92,22 +104,23 @@ export function glide(g:Sport,round:number,wind:number,b:Body):'in'|'stop'|''{
  const k=1-DRAG*TICK/speed;b.vx*=k;b.vy*=k;return'';
 }
 export function runner(id:string,i:number):Runner{
- return {...body(400,240),id,tx:400,ty:240,hp:1,cool:0,guard:0,power:0,total:0,points:0,attempts:0,coins:6,steps:0,shield:false,boots:false,drive:false,line:0,note:'',route:'',team:i%2,streak:0,act:'',moves:0,loose:0,lx:0,ly:0};
+ return {...body(400,240),id,tx:400,ty:240,hp:1,cool:0,guard:0,power:0,total:0,points:0,attempts:0,coins:6,steps:0,shield:false,boots:false,drive:false,line:0,note:'',route:'',team:i%2,streak:0,act:'',moves:0,loose:0,lx:0,ly:0,safe:0,seen:0,away:false};
 }
 export function setupField(a:Arcade){
- const g=a.event,n=a.people.length;
+ const g=a.event,n=a.people.length,side=(p:Runner)=>a.people.filter(q=>q.team===p.team&&!q.away);
  a.pieces=[];a.time=0;a.tug=0;a.message='';a.warning=[];a.tiles=Array.from({length:40},(_,i)=>i%4);
  a.target=0;a.next=g==='panic'?4:g==='lava'?2.8:0;
  a.people.forEach((p,i)=>{
   const angle=2*Math.PI*i/n;
   let x=400+145*Math.cos(angle),y=240+145*Math.sin(angle);
-  if(includes(g,'airHockey','tableTennis')){x=p.team?710:90;y=(1+Math.floor(i/2))*480/(1+Math.ceil((n-p.team)/2));}
+  if(includes(g,'airHockey','tableTennis')){x=p.team?710:90;y=(1+Math.max(0,side(p).indexOf(p)))*480/(1+Math.max(1,side(p).length));}
   if(launches(g)){x=g==='bowling'||n<6||i%2?65:115;y=g==='bowling'?240:tee(i,n);}
   if(g==='catchCoins'){x=800*(i+1)/(n+1);y=422;}
   if(g==='giant'&&i===a.giant){x=400;y=240;}
   if(g==='lava'||g==='panic'){x=Math.floor(x/100)*100+50;y=Math.floor(y/96)*96+48;}
-  Object.assign(p,body(x,y),{tx:x,ty:y,hp:g==='giant'?(i===a.giant?Math.max(5,(n-1)*4):3):g==='swords'?5:1,
-   cool:0,guard:-2,drive:false,power:0,points:0,attempts:0,line:0,note:'',route:'',streak:0,act:'',loose:0});
+  Object.assign(p,body(x,y),{tx:x,ty:y,hp:g==='giant'?(i===a.giant?giantHearts(a.people.filter(q=>!q.away).length-1):3):g==='swords'?5:1,
+   cool:0,guard:-2,drive:false,power:0,points:0,attempts:0,line:0,note:'',route:'',streak:0,act:'',loose:0,safe:0,seen:0});
+  if(p.away)p.hp=0;
   if(g==='bowling')for(let row=0;row<4;row++)for(let k=0;k<=row;k++)a.pieces.push(piece('pin',555+row*PIN_ROW,240+(k-row/2)*52,i));
  });
  if(includes(g,'airHockey','tableTennis'))a.pieces.push({...piece('puck',400,240),vx:a.round%2?305:-305,vy:108});

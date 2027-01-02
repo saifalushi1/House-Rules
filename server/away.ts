@@ -5,6 +5,8 @@ export const AWAY=20000;
 const STEP=1600;
 const gone=new WeakMap<Room,Map<string,number>>(),steps=new WeakMap<Room,{key:string;at:number}>();
 export function isAway(r:Room,id?:string){const at=id===undefined?undefined:gone.get(r)?.get(id);return at!==undefined&&Date.now()-at>=AWAY;}
+/** How long somebody has been gone, in milliseconds. */
+export function awayFor(r:Room,id:string){const at=gone.get(r)?.get(id);return at===undefined?0:Date.now()-at;}
 /** Notices who has dropped out. A table whose host is gone gets another one, or nobody could go on. */
 export function watchSeats(r:Room){
  let seats=gone.get(r);if(!seats)gone.set(r,seats=new Map());for(const id of [...seats.keys()])if(!r.players.some(p=>p.id===id))seats.delete(id);for(const p of r.players)if(p.connected)seats.delete(p.id);else if(!seats.has(p.id))seats.set(p.id,Date.now());

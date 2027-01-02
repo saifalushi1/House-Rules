@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {Batch,ball,blob,box,clamp,cone,cyl,damp,glow,hash,lerp,mats,mix,model,orb,paint,rng,smooth,taper,tone,torus,type V3} from './kit';
+import {Batch,ball,blob,box,clamp,cone,cyl,damp,glow,hash,lerp,mats,mix,model,orb,paint,rng,smooth,taper,tone,torus,veiled,type V3} from './kit';
 import {clips,type ClipName} from './clips';
 
 import type {Look} from '../../shared/appearance';
@@ -137,6 +137,14 @@ export class Character extends THREE.Group{
  hand(side:'l'|'r'='r',out=new THREE.Vector3()){return this.hands[side].g.localToWorld(out.set(0,-.07,.02));}
  /** For looking out of someone's own eyes: everything but their arms steps aside. */
  armsOnly(on:boolean){this.torso.visible=!on;for(const k of['tl','tr','sl','sr','fl','fr'])this.parts[k].visible=!on;}
+ private solid?:Map<THREE.Mesh,THREE.Material>;private seen=1;
+ /** Fade this body and whatever it carries: 1 is solid. */
+ veil(opacity:number){
+  const step=Math.round(opacity*8)/8;if(step===this.seen)return;this.seen=step;
+  if(step>=1){this.solid?.forEach((m,o)=>o.material=m);this.solid=undefined;return;}
+  const solid=this.solid??=new Map<THREE.Mesh,THREE.Material>();
+  this.traverse(x=>{const o=x as THREE.Mesh;if(!o.isMesh||Array.isArray(o.material))return;const m=solid.get(o)??o.material;if(!m.userData.shared||m.transparent)return;solid.set(o,m);o.material=veiled(m,step);});
+ }
  top(out=new THREE.Vector3()){return this.head.localToWorld(out.set(0,.42,0));}
  face3(out=new THREE.Vector3()){return this.head.localToWorld(out.set(0,.16,.12));}
  /** Character-space point for a world position: use it to reach for things. */

@@ -92,3 +92,14 @@ test('losing a queen spins a dare, losing a pawn does not',()=>{
 test('random legal games never break the board',()=>{
  for(let g=0;g<12;g++){const r=table({chessMinutes:0});for(let n=0;n<220&&r.phase==='playing';n++){const list:ChessMove[]=chessMoves(r.chess!),m=list[(g*31+n*17)%list.length];play(r,squareName(m.from)+squareName(m.to)+(m.promo??''));const b=r.chess!.board;assert.equal(b.length,64);assert.equal([...b].filter(c=>c==='K').length,1);assert.equal([...b].filter(c=>c==='k').length,1);assert.equal([...b].filter(c=>c!=='.').length+r.chess!.taken.length,32);}}
 });
+
+test('an opponent who walks off can be waited for or beaten, but not at once',t=>{
+ let now=90000;t.mock.method(Date,'now',()=>now);
+ const r=makeRoom('GONE','a');r.rules=validateRules({...defaults,game:'chess',chessMinutes:0});r.players=[player('a','Ann',0),player('b','Ben',1)];start(r);now+=2000;
+ assert.throws(()=>act(r,'a',{type:'chessClaim'}));
+ r.players[1].connected=false;tick(r);now+=20000;tick(r);assert.throws(()=>act(r,'a',{type:'chessClaim'}));
+ now+=30000;assert.ok(tick(r));assert.equal(r.chess!.left,'b');
+ r.players[1].connected=true;tick(r);tick(r);assert.equal(r.chess!.left,undefined);assert.throws(()=>act(r,'a',{type:'chessClaim'}));
+ r.players[1].connected=false;tick(r);now+=46000;tick(r);act(r,'a',{type:'chessClaim'});
+ assert.equal(r.phase,'finished');assert.equal(r.winner,'Ann');assert.equal(r.chess!.result?.kind,'left');
+});

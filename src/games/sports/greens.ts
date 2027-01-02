@@ -15,6 +15,8 @@ abstract class Green extends Throw{
  /** World direction a body is aiming in, as [x,z]. */
  protected facing(A:Actor,r:Runner):[number,number]{const mine=A.i===this.v.seat;if(mine&&!this.holding&&!(A.act==='throw'&&A.since<1.4)){const h=this.goal(r);return this.unit(h.x-r.x,h.y-r.y);}if(mine&&this.holding){return this.unit(Math.cos(this.angle),Math.sin(this.angle));}if(A.act==='throw'&&A.since<1.4)return A.num.ax!==undefined?[A.num.ax,A.num.az]:[0,-1];if(this.t-A.aimed<2)return this.unit(A.aim.x-r.x,A.aim.y-r.y);const h=this.goal(r);return this.unit(h.x-r.x,h.y-r.y);}
  private unit(dx:number,dy:number):[number,number]{const d=Math.hypot(dx,dy)||1;return[dy/d,-dx/d];}
+ /** My ball and the first stretch of its way stay in view. */
+ protected focus(){const r=this.me;if(!r||r.line)return[];const b=this.rolling(this.v.seat)??r,way=this.holding?this.angle:this.rest(r),far=b===r?[0,60,130,210,300]:[0];return far.map(d=>{const[x,z]=this.at(b.x+Math.cos(way)*d,b.y+Math.sin(way)*d);return new THREE.Vector3(x,this.floor+.06,z);});}
  protected goal(_r:Runner):{x:number;y:number}{return hole(this.a.round);}
  protected rest(r:Runner){const h=this.goal(r);return Math.atan2(h.y-r.y,h.x-r.x);}
  did(A:Actor,r:Runner){if(r.act==='throw'){const d=this.unit(r.lx-r.x,r.ly-r.y);A.num.ax=d[0];A.num.az=d[1];A.num.pull=A.pull;this.launch(A);}}

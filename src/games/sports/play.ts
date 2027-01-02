@@ -56,6 +56,8 @@ export abstract class Play{
  down(_e:PointerEvent):Drag|void{}
  hover(_e:PointerEvent){}
  menu():boolean{return false;}
+ /** The window lost the keyboard: nobody is holding anything any more. */
+ calm(){}
  key(_k:string,_down:boolean,_e:KeyboardEvent):boolean|void{}
  /** What to do right now, in a few words. */
  abstract hint():string;
@@ -95,15 +97,36 @@ export abstract class Play{
    A.y=w.y??this.floor;c.position.set(A.x,A.y,A.z);c.rotation.y=A.yaw;
    if(this.v.live){const spot=this.v.t.stage.spot(this.a.people[A.i].id);if(spot){spot.at=[A.x,A.y,A.z];spot.yaw=A.yaw;}}
    this.after(A,r,dt);
+   // Whoever has left the table is not standing in everybody's way.
+   if(r.away){c.visible=false;A.num.left=1;}else if(A.num.left){A.num.left=0;c.visible=true;}
   }
+  this.unveil(dt);
   this.tick(dt,t);this.fly(dt);this.shout();this.markMe(t);
+ }
+ /** World points nobody may hide from me right now: my ball, the puck, my own feet. */
+ protected focus():THREE.Vector3[]{return[];}
+ /** My own body may hide those as well. */
+ protected seeThroughMe=false;/** How faint a body in the way becomes. */protected glass=.25;
+ /** Bodies between my eyes and what matters turn to glass. */
+ private unveil(dt:number){
+  if(!this.v.live)return;const e=this.v.t.e,pts=this.me&&this.a.phase==='play'?this.focus().map(p=>({...e.screen(p)})):[];
+  for(const A of this.actors){
+   const c=A.c;if(!c)continue;const mine=A.i===this.v.seat;let want=A.num.soft?Math.min(1,A.num.soft):1;
+   if(pts.length&&c.visible&&(!mine||this.seeThroughMe)){
+    const foot=e.screen(c.position),top=e.screen(c.top()),tall=Math.abs(foot.y-top.y),lean=e.screen(c.face3()),x0=Math.min(foot.x,lean.x)-tall*.2,x1=Math.max(foot.x,lean.x)+tall*.2;
+    if(pts.some(p=>p.depth>lean.depth+.12&&p.x>x0&&p.x<x1&&p.y>Math.min(top.y,lean.y)-4&&p.y<foot.y+4))want=mine?.5:this.glass;
+   }
+   const v=(A.num.veil??1)+(want-(A.num.veil??1))*damp(want<(A.num.veil??1)?12:5,dt);A.num.veil=v;c.veil(v>.95?1:v);
+  }
  }
  /** Everyone wears their own clothes, so a soft ring shows which body is yours. */
  protected marked=true;private halo?:THREE.Mesh;
  private markMe(t:number){const A=this.mine;if(!this.v.live||!this.marked||!A?.c)return;if(!this.halo){const m=this.halo=new THREE.Mesh(new THREE.RingGeometry(.25,.3,40),new THREE.MeshBasicMaterial({color:glow('#fff3cf',1.25),transparent:true,opacity:0,depthWrite:false}));m.rotation.x=-Math.PI/2;m.renderOrder=3;m.raycast=()=>{};this.add(m);}const h=this.halo,k=this.v.open?1:.35;h.visible=A.c.visible&&!A.fall;h.position.set(A.x,(A.y>this.floor+.2?A.y:this.floor)+.012,A.z);h.scale.setScalar((A.c.scale.x/A.c.looks.height)*(1+Math.sin(t*3)*.035)*this.ringSize);(h.material as THREE.MeshBasicMaterial).opacity+=(k*.8-(h.material as THREE.MeshBasicMaterial).opacity)*.1;}
  protected ringSize=1;
  /** Scores float up from whoever earned them. */
- private shout(){if(!this.v.live)return;this.a.people.forEach((r,i)=>{const key=r.note+'|'+r.points,was=this.notes[i];if(was===key)return;this.notes[i]=key;if(was===undefined||!r.note||this.a.phase!=='play')return;const A=this.actors[i],bad=/Miss|−|Out|Gutter|Split|Raided|Trap/.test(r.note);if(A?.c)this.fx.text(r.note,A.c.top().add(new THREE.Vector3(0,.16,0)),{color:bad?'#ffb3a6':'#ffe9a8',size:.17,ms:1300});});}
+ private shout(){if(!this.v.live)return;this.a.people.forEach((r,i)=>{const key=r.note+'|'+r.points,was=this.notes[i];if(was===key)return;this.notes[i]=key;if(was===undefined||!r.note||this.a.phase!=='play')return;const A=this.actors[i],mine=i===this.v.seat,crowd=this.a.people.length>4;if(crowd&&!mine&&!this.loud(r.note))return;const bad=/Miss|−|Out|Gutter|Split|Raided|Trap/.test(r.note);if(A?.c)this.fx.text(r.note,A.c.top().add(new THREE.Vector3(0,.16,0)),{color:bad?'#ffb3a6':'#ffe9a8',size:mine?.19:crowd?.12:.15,ms:mine?1300:900});});}
+ /** In a crowd only the big moments of others are worth a word. */
+ protected loud(note:string){return /Strike|Spare|Home run|Out|In!|Smash/.test(note);}
  // --- things -----------------------------------------------------------------------
  /** Keep one object per key: made when it appears, `lost` when it goes. */
  protected keep<T>(name:string,list:T[],key:(x:T)=>string,make:(x:T)=>THREE.Object3D,use:(o:THREE.Object3D,x:T,fresh:boolean)=>void,lost?:(o:THREE.Object3D,key:string)=>boolean|void){
@@ -125,7 +148,7 @@ export abstract class Play{
  /** Others' pull arrives in steps; smooth it, and forget it when they go quiet. */
  protected pullOf(A:Actor,dt:number){if(A.i!==this.v.seat&&this.v.live)A.pull+=((this.t-A.aimed<.5?A.num.pull??0:0)-A.pull)*damp(14,dt);return A.pull;}
  /** Give the bodies back; the set stays up. */
- free(){for(const A of this.actors){for(const o of A.tools.values())dispose(o);A.tools.clear();const c=A.c;if(!c)continue;if(c.overlay===A.pose)c.set('stand');c.fidgets=true;c.scale.setScalar(c.looks.height);c.visible=true;c.rotation.set(0,c.rotation.y,0);if(this.v.live)c.position.y=this.floor;}}
+ free(){for(const A of this.actors){for(const o of A.tools.values())dispose(o);A.tools.clear();const c=A.c;if(!c)continue;if(c.overlay===A.pose)c.set('stand');c.fidgets=true;c.scale.setScalar(c.looks.height);c.visible=true;c.rotation.set(0,c.rotation.y,0);c.veil(1);if(this.v.live)c.position.y=this.floor;}}
  close(){this.free();dispose(this.group);}
 }
 
@@ -149,6 +172,7 @@ export abstract class Throw extends Play{
  private drag(e:PointerEvent){const dx=e.clientX-this.from.x,dy=e.clientY-this.from.y,size=Math.min(innerHeight,900)*.32,d=Math.hypot(dx,dy);this.pull=clamp(d/size);if(d>10)this.angle=this.steer(dx,dy);}
  private let(){if(!this.holding)return;this.holding=false;const r=this.me;if(r&&this.pull>.07&&this.ready()){const g=this.target(r);this.share(g.x,g.y,this.pull);this.v.send('aim',g);this.jump('throw');this.thrown();}this.pull=0;}
  protected thrown(){}
+ calm(){this.keys.clear();if(this.charge){this.charge=this.holding=false;this.pull=0;}}
  key(k:string,down:boolean,e:KeyboardEvent){if(['a','d','arrowleft','arrowright'].includes(k)){if(down)this.keys.add(k);else this.keys.delete(k);return true;}if(k===' '){if(down&&!e.repeat&&this.me){this.charge=this.holding=true;this.held=this.t;this.pull=0;}if(!down&&this.charge){this.charge=false;this.let();}return true;}}
  /** How unsteady the hand is. */protected sway(_held:number){return 0;}
  protected aiming(dt:number){

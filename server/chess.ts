@@ -1,6 +1,6 @@
 import type {Action,Room} from '../shared/types.js';
 import {CHESS_START,canMate,chessEnds,chessKey,chessMaterial,chessMoves,chessSan,chessSide,deadPosition,inCheck,other,playChess,type ChessEnd,type ChessState} from '../shared/chess.js';
-import {emit} from './interactions.js';import {recordMessage} from './messages.js';
+import {awayFor} from './away.js';import {emit} from './interactions.js';import {recordMessage} from './messages.js';
 function need(ok:unknown,msg:string):asserts ok{if(!ok)throw Error(msg);}
 /** How long the hand on the board needs; the next clock starts after it. */
 export const CHESS_MOVE=1000;
@@ -32,16 +32,21 @@ function move(r:Room,id:string,a:Action){
  if(!chessMoves(s).length)end(r,s.check?'checkmate':'stalemate',s.check?id:undefined);
  else if(deadPosition(s.board))end(r,'material');else if(s.seen.filter(k=>k===key).length>=3)end(r,'repetition');else if(s.half>=100)end(r,'fifty');else run(r,s);
 }
+/** An empty chair this long may be counted as giving up. */
+export const CHESS_LEFT=45000;
+/** Keeps track of an opponent who walked off, so nobody has to wait for them forever. */
+function watchChairs(r:Room,s:ChessState){const out=[s.white,s.black].filter(id=>awayFor(r,id)>=CHESS_LEFT),left=out.length===1?out[0]:undefined;if(left===s.left)return false;s.left=left;return true;}
 export function tickChess(r:Room){
  const s=r.chess;if(!s||r.phase!=='playing'||r.chaos?.vote)return false;
  if(s.voteAt){if(s.ends)s.ends+=Date.now()-s.voteAt;s.voteAt=undefined;}
- if(!s.ends||s.ends>Date.now())return false;
+ if(!s.ends||s.ends>Date.now())return watchChairs(r,s);
  const late=mover(s),foe=late===s.white?s.black:s.white;s.clock[late]=0;const won=canMate(s.board,other(s.side));end(r,won?'time':'timeDraw',won?foe:undefined);return true;
 }
 export function handleChess(r:Room,id:string,a:Action){
  if(!a.type.startsWith('chess'))return false;const s=r.chess;need(s&&r.rules.game==='chess'&&r.phase==='playing','Wait for an active chess game.');need(chessSide(s,id),'Only the two players can touch the board.');
  const foe=id===s.white?s.black:s.white;
  if(a.type==='chessResign'){end(r,'resign',foe);return true;}
+ if(a.type==='chessClaim'){need(s.left===foe&&awayFor(r,foe)>=CHESS_LEFT,'Give them a little longer to come back.');end(r,'left',id);return true;}
  if(a.type==='chessDraw'){
   if(s.drawFrom===foe){end(r,'agreed');return true;}
   need(s.drawFrom!==id,'Your draw offer is already on the table.');s.drawFrom=id;emit(r,'chessOffer',id,foe);recordMessage(r,named(r,id)+' offers a draw.');return true;

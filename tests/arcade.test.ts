@@ -121,3 +121,68 @@ test('the bat meets the ball on time and a wild swing misses',t=>{
  now=a.start+2150;tickArcade(r);send('p0');
  assert.equal(a.people[0].points,5);assert.equal(a.people[1].points,0);assert.equal(a.people[1].note,'Miss');
 });
+
+// --- what a hostile, absent or unlucky table does to the rules ---------------------------------
+const table=(t:{mock:{method:Function}},game:Sport,count:number)=>{
+ let now=50000;t.mock.method(Date,'now',()=>now);const r=setup(game,count),a=r.arcade!;now=a.start;
+ return{r,a,send:(i:number,key:string,more:object={})=>act(r,'p'+i,{type:'arcInput',key,serial:a.serial,gameInstance:r.gameInstance,...more}),
+  run:(seconds:number,each?:()=>void)=>{for(let k=0;k<seconds*20&&r.phase==='playing';k++){now+=50;each?.();tickArcade(r);}},
+  leave:(...ids:number[])=>{for(const i of ids)r.players[i].connected=false;tick(r);},back:(i:number)=>{r.players[i].connected=true;tick(r);}};
+};
+test('a hit gives a moment of safety, so a crowd cannot finish someone at once',t=>{
+ const {a,send,run}=table(t,'swords',4),[v]=a.people;
+ a.people.forEach((p,i)=>{p.x=p.tx=400+i*8;p.y=p.ty=240;});
+ for(let i=1;i<4;i++)send(i,'act');run(.3);assert.equal(v.hp,4);
+ run(.5,()=>{for(let i=1;i<4;i++)send(i,'act');});assert.equal(v.hp,4);
+});
+test('bodies do not stack up in one spot',t=>{
+ const {a,run}=table(t,'swords',8);a.people.forEach(p=>{p.x=p.tx=400;p.y=p.ty=240;});run(2);
+ for(const p of a.people)for(const q of a.people)if(p!==q)assert.ok(Math.hypot(p.x-q.x,p.y-q.y)>18);
+});
+test('the giant stands still while it slams, and quick feet get away',t=>{
+ const {a,send,run}=table(t,'giant',3),[g,one]=a.people;
+ one.x=one.tx=480;one.y=one.ty=240;send(0,'aim',{x:780,y:240});send(0,'act');run(.4);assert.ok(Math.abs(g.x-400)<25);
+ send(1,'aim',{x:780,y:240});run(.6);assert.equal(one.hp,3);
+});
+test('the lava always leaves one connected floor',t=>{
+ for(let n=0;n<12;n++){const {a,run}=table(t,'lava',3);let checks=0;
+  run(20,()=>{const dry=a.tiles.findIndex((k,i)=>k>=0&&!a.warning.includes(i));for(const p of a.people){p.x=p.tx=dry%8*100+50;p.y=p.ty=Math.floor(dry/8)*96+48;}const left=a.tiles.map((k,i)=>k>=0&&!a.warning.includes(i)?i:-1).filter(i=>i>=0),seen=new Set(left.slice(0,1));
+   for(const x of seen)for(const y of[x%8?x-1:-1,x%8<7?x+1:-1,x-8,x+8])if(left.includes(y))seen.add(y);assert.equal(seen.size,left.length);checks++;});assert.ok(checks>300);}
+});
+test('the bumper ring closes in until somebody falls',t=>{
+ const {a,run}=table(t,'bumpers',3);run(10);assert.ok(a.people.every(p=>p.hp));run(19);assert.ok(a.people.filter(p=>p.hp).length<=1);
+});
+test('a bomb goes to the bridge you point at, and two bombs at once count once',t=>{
+ const {a,send,run}=table(t,'bridges',4);a.people.forEach((p,i)=>p.line=10+i);
+ send(0,'alt',{x:1});send(2,'alt',{x:1});run(.8);assert.deepEqual(a.people.map(p=>p.line),[10,9,12,13]);
+ send(1,'alt');run(.8);assert.equal(a.people[3].line,11);
+});
+test('hammering on the beat beats hammering the button',t=>{
+ const race=(steady:boolean)=>{const {a,send,run}=table(t,'bridges',2);run(5,()=>{if(!steady||Math.abs(Math.sin(a.time*4.5))<.2)send(0,'act');});return a.people[0].line;};
+ const good=race(true),mash=race(false);assert.ok(good>=mash,good+' against '+mash);
+});
+test('a raid takes from the rival you clicked and never costs coins for an empty purse',t=>{
+ const {a,send}=table(t,'treasure',3),[me,poor,rich]=a.people;rich.coins=9;poor.coins=0;
+ send(0,'raid',{x:1});assert.equal(me.coins,6);assert.equal(me.attempts,0);poor.coins=3;
+ send(0,'raid',{x:1});assert.equal(me.coins,7);assert.equal(poor.coins,0);assert.equal(rich.coins,9);
+});
+test('bombs never push a coin score below zero',t=>{
+ const {a,run}=table(t,'catchCoins',2);run(8,()=>{a.pieces=a.pieces.filter(p=>p.type==='bomb');});assert.ok(a.people.every(p=>p.points===0));
+});
+test('nobody waits for, crowns or fears a player who has left',t=>{
+ const lava=table(t,'lava',3);lava.leave(2);lava.run(7);assert.ok(lava.a.people[2].away);assert.equal(lava.a.people[2].hp,0);
+ const putt=table(t,'archery',2);putt.leave(1);putt.run(12,()=>putt.send(0,'aim',{x:400,y:200}));assert.equal(putt.a.phase,'result');assert.equal(putt.a.people[1].points,0);
+ const big=table(t,'giant',3);big.r.arcade!.limit=3;big.leave(1);big.run(7);big.a.end=0;big.run(5);assert.equal(big.a.round,2);assert.equal(big.a.giant,2);
+});
+test('a round goes on for someone who reloads, and a returning player joins the next one',t=>{
+ const s=table(t,'archery',2);s.leave(1);s.run(4);s.back(1);s.run(1);assert.equal(s.a.people[1].away,false);assert.equal(s.a.people[1].hp,1);
+ s.a.limit=2;s.leave(1);s.run(7);assert.equal(s.a.people[1].hp,0);s.back(1);s.a.end=0;s.run(7);assert.equal(s.a.round,2);assert.equal(s.a.people[1].hp,1);
+});
+test('teams even out when one side walks off',t=>{
+ const s=table(t,'tug',4);s.a.limit=2;s.leave(1,3);s.run(7);s.a.end=0;s.run(4);assert.equal(s.a.round,2);
+ const here=s.a.people.filter(p=>!p.away);assert.deepEqual(here.map(p=>p.team).sort(),[0,1]);
+});
+test('one idle player cannot hold up a finished round',t=>{
+ const {a,send,run}=table(t,'curling',3);run(20,()=>{send(0,'aim',{x:400,y:240});send(1,'aim',{x:500,y:240});});
+ assert.equal(a.phase,'result');assert.ok(a.time<20);
+});

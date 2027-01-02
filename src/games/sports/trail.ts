@@ -31,9 +31,10 @@ export class Trail extends Play{
   for(const[x,t]of[[-.33,'4'],[.33,'3']]as const){const l=new Label(t+' ¢',{width:.3,height:.14,size:.12,weight:800,color:'#ffe08a',shadow:'rgba(30,20,10,.8)'});l.position.set(x,pad+.31,.73);l.raycast=()=>{};this.add(l);}
   for(const o of[...Object.values(this.wares)])o.add(hitbox(.34,.34,.3,.13));ridge.add(hitbox(1.9,1.6,1,.75));river.add(hitbox(1.6,.8,1.5,.35));
  }
+ protected focus(){const c=this.mine?.c;return c?[c.face3()]:[];}
  private can(key:string){const r=this.me;return!!r&&!r.route&&(key==='boots'?r.coins>=4&&!r.boots:key==='shield'?r.coins>=3&&!r.shield:true);}
  private choose(key:string){if(!this.v.open||!this.can(key))return;this.v.send(key);this.sfx(key==='ridge'||key==='river'?'step':'cash',.7);if(key==='boots'||key==='shield'){const o=this.wares[key],A=this.mine;void this.merchant.play('yes');if(A&&o){const c=o.children[0].clone();this.fx.toss(c,o.getWorldPosition(new THREE.Vector3()),A.c.hand('r'),480,.5,()=>c.removeFromParent());void A.c.play('cheer');}}}
- down(_e:PointerEvent):Drag|void{const r=this.me,e=this.v.t.e;if(!r||!this.v.open||r.route||r.attempts||r.coins<2)return;const b=e.el.getBoundingClientRect(),x=e.pointerPx.x-b.left,y=e.pointerPx.y-b.top;for(const A of this.actors){if(A.i===this.v.seat)continue;const f=e.screen(A.c.position),h=e.screen(A.c.top());if(Math.abs(x-f.x)<Math.max(16,(f.y-h.y)*.28)&&y>h.y&&y<f.y+8){this.v.send('raid');void this.mine?.c.play('point');this.sfx('whoosh',.6);return{};}}}
+ down(_e:PointerEvent):Drag|void{const r=this.me,e=this.v.t.e;if(!r||!this.v.open||r.route||r.attempts||r.coins<2)return;const b=e.el.getBoundingClientRect(),x=e.pointerPx.x-b.left,y=e.pointerPx.y-b.top;for(const A of this.actors){if(A.i===this.v.seat)continue;const f=e.screen(A.c.position),h=e.screen(A.c.top());if(Math.abs(x-f.x)<Math.max(16,(f.y-h.y)*.28)&&y>h.y&&y<f.y+8){const rival=this.a.people[A.i];if(rival?.away)continue;if(!rival?.coins&&!rival?.shield){this.fx.text('Empty purse',A.c.top(),{color:'#ffb3a6',size:.17,ms:1000});return{};}this.v.send('raid',{x:A.i});void this.mine?.c.play('point');this.sfx('whoosh',.6);return{};}}}
  key(k:string,down:boolean,e:KeyboardEvent){const m:Record<string,string>={'1':'river','2':'ridge','3':'boots','4':'shield','5':'raid'};if(!down||e.repeat||!m[k])return;if(m[k]==='raid'){if(this.v.open)this.v.send('raid');}else this.choose(m[k]);return true;}
  where(A:Actor,r:Runner):Where{
   if(A.num.at===undefined)A.num.at=r.steps;const n=A.num.at,d=r.steps-n,same=this.a.people.filter((q,i)=>i<A.i&&Math.round(this.actors[i]?.num.at??q.steps)%N===Math.round(n)%N).length,all=this.a.people.length,spread=(k:number):[number,number]=>{const[x,z]=this.tile(Math.round(k)),out=Math.hypot(x,z)||1,s=same?(same%2?1:-1)*Math.ceil(same/2)*.42:0;return[x-z/out*s+x/out*(same?.12:0),z+x/out*s+z/out*(same?.1:0)];};void all;
@@ -55,7 +56,12 @@ export class Trail extends Play{
   for(const[k,o]of Object.entries(this.wares)){const on=this.v.open&&this.can(k),s=this.hot===k?1.2:1;o.scale.setScalar(o.scale.x+(s-o.scale.x)*damp(12,dt));o.children[0].position.y=on?Math.abs(Math.sin(t*3+(k==='boots'?0:1)))*.035:0;o.children[0].rotation.y=on?Math.sin(t*1.4)*.35:0;}
  }
  demo(t:number){this.a.people.forEach((r,i)=>{r.steps=Math.floor(t*.55+i*5)+3;r.shield=i===1;r.boots=i===2;});}
- shot(){return this.cam([0,5.1,6],[0,.25,.1],41,4);}
+ shot(){
+  const s=this.cam([0,5.1,6],[0,.25,.1],41,4),r=this.me;
+  // While choosing on a tall screen, both ways and the stall matter more than my own feet.
+  if(this.v.t.e.portrait&&this.v.open&&r&&!r.route){s.pos[0]=0;s.look[0]=0;}
+  return s;
+ }
  wide(){return this.cam([0,7.4,3.2],[0,0,-.1],42,4);}
  hint(){const r=this.me;return!r?'':this.a.phase==='result'?'':r.route?'You chose the '+r.route+'. Waiting for the others.':'Shop at the stall, click a rival to raid for 2 coins, then click the ridge or the river';}
  score(r:Runner){return r.steps+' steps · '+r.coins+' ¢';}

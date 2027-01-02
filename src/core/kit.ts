@@ -49,6 +49,9 @@ export const mats:Record<Kind,THREE.Material>={
  leaf:leafMaterial(),
 };
 Object.values(mats).forEach(m=>m.userData.shared=true);
+const veils=new Map<string,THREE.Material>();
+/** A see-through twin of a shared material. Opacity moves in eighths, so a handful of twins serve everybody. */
+export function veiled(m:THREE.Material,opacity:number){const step=Math.round(opacity*8),key=m.uuid+step;let v=veils.get(key);if(!v){v=m.clone();v.transparent=true;v.opacity=step/8;v.depthWrite=true;v.userData.shared=true;veils.set(key,v);}return v;}
 
 const c1=new THREE.Color(),c2=new THREE.Color();
 export const tone=(c:THREE.ColorRepresentation,l:number)=>{c1.set(c);const h={h:0,s:0,l:0};c1.getHSL(h);return new THREE.Color().setHSL(h.h,h.s,clamp(h.l+l));};

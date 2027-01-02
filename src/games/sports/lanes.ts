@@ -114,7 +114,7 @@ export class Derby extends Play{
  down(){this.swing();return{};}
  key(k:string,down:boolean,e:KeyboardEvent){if(k===' '){if(down&&!e.repeat)this.swing();return true;}}
  demo(t:number){this.a.people.forEach((r,i)=>{const k=Math.floor((t+.15)/3);if((t%3)>PLATE-BAT&&this.actors[i].num.k!==k){this.actors[i].num.k=k;r.act='swing';r.moves++;r.line=(k%5)+1;r.note='Home run!';this.a.pieces.push({...piece('hit',0,0,i),age:-BAT,vx:540});}});for(const b of this.a.pieces)b.age+=1/60;this.a.pieces=this.a.pieces.filter(b=>b.age<1.6);}
- shot(){return this.cam([1.35,1.95,5.5],[.15,.85,-.6],42);}
+ shot(){return this.v.t.e.portrait?this.cam([.3,2.15,5.4],[-.2,.95,-.6],42):this.cam([1.35,1.95,5.5],[.15,.85,-.6],42);}
  hint(){const r=this.me;return!r?'':r.attempts>=5?'That was your last pitch':'Click when the ring closes on the plate';}
  score(r:Runner){return r.points+' · '+r.attempts+'/5';}
 }
@@ -156,8 +156,8 @@ export class Bridges extends Play{
   void t;
  }
  private hit(){const r=this.me;if(!r||!this.v.open||r.cool>0||r.loose)return;this.v.send('act');this.jump('hammer');}
- private special(key:'alt'|'guard'){const r=this.me;if(!r||!this.v.open||r.power>0)return;this.v.send(key);this.jump(key==='alt'?'bomb':'guard');}
- down(){if(!this.me)return{};if(this.onMe()){this.special('guard');return{};}const p=this.pointer(TOP);if(p&&p.z<EDGE+.9){let best=0,d=9;this.a.people.forEach((_r,i)=>{const e=Math.abs(p.x-this.lane(i));if(e<d){d=e;best=i;}});if(d<.45&&best!==this.v.seat){this.special('alt');return{};}}this.hit();return{};}
+ private special(key:'alt'|'guard',to=-1){const r=this.me;if(!r||!this.v.open||r.power>0)return;this.v.send(key,to<0?{}:{x:to});this.jump(key==='alt'?'bomb':'guard');}
+ down(){if(!this.me)return{};if(this.onMe()){this.special('guard');return{};}const p=this.pointer(TOP);if(p&&p.z<EDGE+.9){let best=0,d=9;this.a.people.forEach((_r,i)=>{const e=Math.abs(p.x-this.lane(i));if(e<d){d=e;best=i;}});if(d<.45&&best!==this.v.seat){this.special('alt',best);return{};}}this.hit();return{};}
  menu(){this.special('guard');return true;}
  key(k:string,down:boolean,e:KeyboardEvent){if(!down||e.repeat)return k===' '||undefined;if(k===' '){this.hit();return true;}if(k==='shift'||k==='f'){this.special('guard');return true;}if(k==='b'){this.special('alt');return true;}}
  demo(t:number){this.a.people.forEach((r,i)=>{const u=t*(1.1+i*.17),k=Math.floor(u);if(this.actors[i].num.k!==k){this.actors[i].num.k=k;r.act='hammer';r.moves++;r.line=(k+i*6)%31;}});}

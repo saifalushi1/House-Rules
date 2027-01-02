@@ -18,10 +18,12 @@ abstract class Rally extends Play{
  protected tap(){}
  down():Drag|void{this.follow();this.tap();return{move:()=>this.follow()};}
  key(k:string,down:boolean,e:KeyboardEvent){if(k===' '){if(down&&!e.repeat)this.tap();return true;}if(!/^([wasd]|arrow(up|down|left|right))$/.test(k))return;if(down)this.keys.add(k);else this.keys.delete(k);return true;}
+ calm(){this.keys.clear();}
+ protected seeThroughMe=true;
  protected push(){const r=this.me,h=(a:string,b:string)=>+(this.keys.has(a)||this.keys.has('arrow'+b));if(!r)return;if(this.keys.size){const x=h('d','right')-h('a','left'),z=h('s','down')-h('w','up');this.goal={x:clamp(r.x-z*120*this.flip,0,800),y:clamp(r.y+x*120*this.flip,0,480)};this.moved=true;}if(this.moved&&this.v.open&&this.t-this.last>.07){this.last=this.t;this.moved=false;this.v.send('aim',this.goal);}}
  protected team(i:number){return this.a.people[i].team?RED:BLUE;}
  /** Everyone on a side, and my place among them. */
- protected line(i:number){const team=this.a.people[i].team,all=this.a.people.map((p,k)=>({p,k})).filter(x=>x.p.team===team);return{k:all.findIndex(x=>x.k===i),n:all.length};}
+ protected line(i:number){const team=this.a.people[i].team,all=this.a.people.map((p,k)=>({p,k})).filter(x=>x.p.team===team&&!x.p.away);return{k:Math.max(0,all.findIndex(x=>x.k===i)),n:all.length};}
  demo(t:number){const b=this.a.pieces[0];if(!b)return;const u=(t*.55)%2,x=u<1?lerp(90,710,u):lerp(710,90,u-1);b.vx=u<1?400:-400;b.x=x;b.y=240+Math.sin(t*1.3)*130;this.a.people.forEach((r,i)=>{r.y+=(clamp(b.y+(i<2?0:90),60,420)-r.y)*.05;if(this.game==='airHockey')r.x+=((r.team?clamp(b.x+20,470,740):clamp(b.x-20,60,330))-r.x)*.05;const end=r.team?u>.97&&u<1:u>1.97;if(end&&this.actors[i].num.f!==Math.floor(t)){this.actors[i].num.f=Math.floor(t);r.act='swing';r.moves++;}});}
  score(r:Runner){return String(r.points);}
 }
@@ -40,10 +42,11 @@ export class Tennis extends Rally{
  private spot():V3{const b=this.a.pieces[0];if(!b)return[0,1,0];const q=this.ahead(b),[x,z]=this.at(q.x,q.y),u=b.vx>0?(q.x-80)/640:(720-q.x)/640,B=.72,H=.97,T=.79;const h=u<B?lerp(H,T,clamp(u/B))+Math.sin(clamp(u/B)*Math.PI)*.3:u<1?T+(H-T)*Math.sin((u-B)/(1-B)*Math.PI/2):H-(u-1)*3.2;return[x,Math.max(.1,h),z];}
  where(A:Actor,r:Runner):Where{const q=this.ahead(r),[x]=this.at(r.x,q.y),z=(r.team?-1:1)*this.flip*(1.66+(this.line(A.i).k%2)*.06);return{x:x+this.part(A,r),z,yaw:z>0?Math.PI:0};}
  /** Partners never stand in each other. */
- private part(A:Actor,r:Runner){let d=0;this.a.people.forEach((q,i)=>{if(i===A.i||q.team!==r.team)return;const gap=(r.y-q.y)*this.sy*this.flip,s=Math.sign(gap)||(i<A.i?1:-1),near=.66-Math.abs(gap);if(near>0)d+=s*near/2;});return d;}
+ private part(A:Actor,r:Runner){let d=0;this.a.people.forEach((q,i)=>{if(i===A.i||q.team!==r.team||q.away)return;const gap=(r.y-q.y)*this.sy*this.flip,s=Math.sign(gap)||(i<A.i?1:-1),near=.66-Math.abs(gap);if(near>0)d+=s*near/2;});return d;}
  move(A:Actor,p:Pose,_r:Runner,t:number){const s=this.spot(),l=A.c.reach(tmp.set(...s)),near=clamp(1-(l[2]-.5)/1.1)*(l[2]>-.2?1:0);paddle(p,t,A.act==='swing'||A.act==='smash'&&A.num.hit?A.since:9,l,near,A.act==='smash');if(Math.abs(A.vx)>.3){const f=Math.sin(A.gait)*.13*clamp(Math.abs(A.vx));p.fl[0]+=f;p.fr[0]-=f;p.fl[1]+=Math.max(0,Math.cos(A.gait))*.05;p.fr[1]+=Math.max(0,-Math.cos(A.gait))*.05;}if(A.act==='smash'&&A.since<.3&&!A.num.hit){p.r=[-.34,1.28,.02];p.body[1]-=.35;p.k=40;}}
  after(A:Actor){const f=fist(A.c,'r');this.wield(A,'paddle',()=>model(b=>{b.add(box(.034,.13,.026,.01),'#d9a566',{at:[0,-.02,0]});b.add(cyl(.095,.095,.014,20,.003),this.team(A.i),{at:[0,.13,.006],rot:[Math.PI/2,0,0]});b.add(cyl(.096,.096,.01,20,.002),mix(this.team(A.i),'#1c2033',.35),{at:[0,.13,-.006],rot:[Math.PI/2,0,0]});}),f,[f[0]<-.05?-.55:.4,.75,.3]);}
  did(A:Actor,r:Runner){if(r.act==='smash')A.num.hit=0;if(r.act==='swing')this.sfx('bounce',.6,1.25);if(r.act==='cheer'&&A.i===this.a.people.findIndex(p=>p.team===r.team))this.point(r.team);}
+ protected focus(){const o=this.kept('ball','b');return o?[o.position.clone()]:[];}
  private point(team:number){const ours=this.me?.team===team;this.sfx(ours?'correct':'pop',.45);}
  protected tap(){const r=this.me;if(r&&this.v.open&&r.cool<=0){this.v.send('act');this.jump('smash');if(this.mine)this.mine.num.hit=0;}}
  tick(dt:number){
@@ -68,6 +71,7 @@ export class Hockey extends Rally{
   }));
   for(const s of[1,-1]){const c=s*this.flip>0?BLUE:RED,m=new THREE.Mesh(new THREE.BoxGeometry(g+.04,.035,.035),new THREE.MeshBasicMaterial({color:c,toneMapped:false}));m.position.set(0,y+.11,s*(L/2+.03));m.userData.c=c;this.lamps.push(m);this.add(m);}
  }
+ protected focus(){const o=this.kept('puck','p'),m=this.kept('mallet'+this.v.seat,'m'),y=this.top,e=400*this.sx;return[...(o?[o.position.clone()]:[]),...(m?[m.position.clone()]:[]),new THREE.Vector3(0,y,e-.12),new THREE.Vector3(0,y,-e+.1)];}
  private puckAt(r:{x:number;y:number}):V3{const[x,z]=this.at(r.x,r.y);return[x,this.top-.02,z];}
  where(A:Actor,r:Runner):Where{
   const{k,n}=this.line(A.i),near=(r.team?-1:1)*this.flip,[x,z]=this.at(r.x,r.y),L=400*this.sx,W=240*this.sy,side=n===3?k>0:n>3?k>1:false;
@@ -77,7 +81,7 @@ export class Hockey extends Rally{
  move(A:Actor,p:Pose,r:Runner){const s=this.puckAt(this.ahead(r)),l=A.c.reach(tmp.set(s[0],s[1]+.08,s[2]));strikerReach(p,[clamp(l[0],-.75,.6),l[1],clamp(l[2],.2,1.1)],this.top-this.floor);if(A.act==='swing'&&A.since<.3){p.body[1]-=.2*(1-A.since/.3);p.open=.3;}}
  did(A:Actor,r:Runner){if(r.act==='swing'){this.sfx('clack',.7,1.1);const b=this.a.pieces[0];if(b&&this.v.live){const s=this.puckAt(b);this.fx.sparks([s[0],s[1],s[2]],this.team(A.i),8);}}if(r.act==='cheer'&&A.i===this.a.people.findIndex(p=>p.team===r.team)){this.flash[r.team?0:1]=1.4;this.sfx(this.me?.team===r.team?'correct':'bell',.5);if(this.v.live){const z=(r.team?1:-1)*400*this.sx*this.flip;this.fx.confetti([0,1,z],26);}}}
  tick(dt:number){
-  this.push();this.a.people.forEach((r,i)=>this.keep('mallet'+i,[r],()=>'m',()=>model(b=>{const c=this.team(i);b.add(cyl(.1,.108,.05,22,.012),c,{at:[0,.0,0],kind:'gloss'});b.add(torus(.085,.012,5,22),mix(c,'#ffffff',.6),{at:[0,.026,0],rot:[Math.PI/2,0,0]});b.add(cyl(.03,.045,.08,12,.01),c,{at:[0,.06,0],kind:'gloss'});b.add(ball(.036,2),mix(c,'#ffffff',.25),{at:[0,.1,0],kind:'gloss'});}),(o,_r,fresh)=>{const s=this.puckAt(this.ahead(r));tmp.set(s[0],s[1],s[2]);if(fresh)o.position.copy(tmp);else o.position.lerp(tmp,damp(26,dt));}));
+  this.push();this.a.people.forEach((r,i)=>this.keep('mallet'+i,r.away?[]:[r],()=>'m',()=>model(b=>{const c=this.team(i);b.add(cyl(.1,.108,.05,22,.012),c,{at:[0,.0,0],kind:'gloss'});b.add(torus(.085,.012,5,22),mix(c,'#ffffff',.6),{at:[0,.026,0],rot:[Math.PI/2,0,0]});b.add(cyl(.03,.045,.08,12,.01),c,{at:[0,.06,0],kind:'gloss'});b.add(ball(.036,2),mix(c,'#ffffff',.25),{at:[0,.1,0],kind:'gloss'});}),(o,_r,fresh)=>{const s=this.puckAt(this.ahead(r));tmp.set(s[0],s[1],s[2]);if(fresh)o.position.copy(tmp);else o.position.lerp(tmp,damp(26,dt));}));
   const b=this.a.pieces[0];this.keep('puck',b?[b]:[],()=>'p',()=>model(k=>{k.add(cyl(.078,.078,.022,24,.006),'#23263a',{kind:'gloss'});k.add(torus(.055,.008,4,24),glow('#ffd257',1.6),{at:[0,.011,0],rot:[Math.PI/2,0,0],kind:'glow'});}),(o,b)=>{const q=this.ahead(b),s=this.puckAt({x:clamp(q.x,4,796),y:clamp(q.y,12,468)});o.position.set(s[0],s[1]-.005,s[2]);o.rotation.y+=dt*6;});
   if(b){if(Math.sign(b.vy)!==Math.sign(this.was.vy)&&(b.y<40||b.y>440))this.sfx('cushion',.5,1.3);this.was={vx:b.vx,vy:b.vy};}
   this.lamps.forEach((m,i)=>{const k=this.flash[i===0===(this.flip>0)?0:1]=Math.max(0,this.flash[i===0===(this.flip>0)?0:1]-dt);(m.material as THREE.MeshBasicMaterial).color.set(m.userData.c).multiplyScalar(1.3+(k>0?2*Math.abs(Math.sin(k*14)):0));});
